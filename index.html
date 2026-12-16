@@ -1,51 +1,20 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Kanban Board</title>
-        <link rel="stylesheet" href="style.css">
-    </head>
-    <body>
-        <div class="container">
-            <h1>Epic Kanban Board</h1>
-            <div class="board">
-                <div class="list" id="list1">
-                    <h2>To-Do</h2>
-                    <div class="cards-container">
-                        <div class="card" draggable="true" id="card1">Do Homework</div>
-                        <div class="card" draggable="true" id="card2">Clean room</div>
-                    </div>
-                    <div class="add-task-area">
-                        <input class="add-task-input" type="text" placeholder="Enter task name..." />
-                        <button class="confirm-btn">✓ Add Task</button>
-                        <button class="add-task-btn">+ Add a card</button>
-                    </div>
-                </div>
-                <div class="list" id="list2">
-                    <h2>In Progress</h2>
-                    <div class="cards-container">
-                        <div class="card" draggable="true" id="card3">Code</div>
-                    </div>
-                    <div class="add-task-area">
-                        <input class="add-task-input" type="text" placeholder="Enter task name..." />
-                        <button class="confirm-btn">✓ Add Task</button>
-                        <button class="add-task-btn">+ Add a card</button>
-                    </div>
-                </div>
-                <div class="list" id="list3">
-                    <h2>Done</h2>
-                    <div class="cards-container"></div>
-                    <div class="add-task-area">
-                        <input class="add-task-input" type="text" placeholder="Enter task name..." />
-                        <button class="confirm-btn">✓ Add Task</button>
-                        <button class="add-task-btn">+ Add a card</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        
-        <div id="trash-zone">🗑️ Drag here to delete</div>
-
-        <script src="board.js"></script>
-    </body>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>KANA // Quest Board</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
