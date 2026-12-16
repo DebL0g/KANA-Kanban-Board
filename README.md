@@ -10,6 +10,19 @@ A sleek, gamified anime-aesthetic Kanban board built with **React**, **TypeScrip
 
 ---
 
+## Screenshots
+
+### Main Quest Board (Obsidian Cyan)
+![KANA Quest Board — Obsidian Cyan](docs/screenshots/board-obsidian.png)
+
+### Art & Banner Studio
+![KANA Art & Banner Studio](docs/screenshots/art-studio.png)
+
+### Sumi Paper (Light Monochrome Theme)
+![KANA Quest Board — Sumi Paper](docs/screenshots/board-sumi.png)
+
+---
+
 ## Features
 
 ### Gamified Productivity
