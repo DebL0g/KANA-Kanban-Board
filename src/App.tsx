@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useSensor,
   useSensors,
@@ -10,885 +12,470 @@ import {
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { arrayMove } from '@dnd-kit/sortable';
-import { ArrowUpDown, Filter, Search, Trophy, X } from 'lucide-react';
-import { CompanionModal } from './components/CompanionModal';
-import { FocusAndBountiesBar } from './components/FocusAndBountiesBar';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { Header } from './components/Header';
 import { KanbanColumn } from './components/KanbanColumn';
-import { PlayerHud } from './components/PlayerHud';
-import { QuestCardItem } from './components/QuestCardItem';
-import { QuestModal } from './components/QuestModal';
-import { SparkleBurst, type BurstEvent } from './components/SparkleBurst';
+import { Skyline } from './components/pixel/PixelDecor';
+import { StudioModal } from './components/StudioModal';
+import { TaskCardOverlay } from './components/TaskCard';
+import { TaskModal } from './components/TaskModal';
+import { Toasts, type Toast } from './components/Toasts';
+import { Toolbar } from './components/Toolbar';
+import { TownPanel } from './components/TownPanel';
 import { TRASH_DROP_ID, TrashDropZone } from './components/TrashDropZone';
-import {
-  ART_GALLERY,
-  BANNER_ART_LIST,
-  BOARD_THEMES,
-  COLUMNS,
-  DAILY_BOUNTIES,
-  DIFFICULTY_META,
-  TAG_META,
-} from './data/artAndThemes';
-import type {
-  ArtId,
-  BountyId,
-  ColumnId,
-  Difficulty,
-  FloatingToast,
-  PersistedState,
-  QuestCard,
-  QuestTag,
-  ThemeId,
-} from './types';
-import {
-  getDefaultState,
-  getFreshDaily,
-  getLevelInfo,
-  getTodayKey,
-  getYesterdayKey,
-  loadState,
-  saveState,
-} from './utils/game';
+import { BANNER_ART_LIST } from './data/art';
+import { BOARD_THEMES, COLUMNS, PRIORITY_META } from './data/board';
+import { boardReducer, COLUMN_IDS, getDefaultState, isColumnId, loadState, newId, sanitizeState, saveState } from './store';
+import type { ArtId, ColumnId, Priority, SortMode, Task, TaskTag, ThemeId, ViewFilter } from './types';
+import { daysUntil, startOfWeek, toDateKey } from './utils/dates';
 import { sfx } from './utils/sound';
+import { useInstallPrompt } from './utils/useInstallPrompt';
 
-const COLUMN_IDS: ColumnId[] = ['todo', 'in-progress', 'done'];
+function blankTask(): Task {
+  return {
+    id: newId(),
+    title: '',
+    description: '',
+    columnId: 'todo',
+    priority: 'medium',
+    tag: 'life',
+    repeat: 'none',
+    checklist: [],
+    createdAt: Date.now(),
+  };
+}
 
-function isColumnId(id: string): id is ColumnId {
-  return COLUMN_IDS.includes(id as ColumnId);
+function matchesView(task: Task, view: ViewFilter): boolean {
+  if (view === 'all') return true;
+  if (!task.dueDate || task.columnId === 'done') return false;
+  const diff = daysUntil(task.dueDate);
+  if (view === 'today') return diff <= 0;
+  if (view === 'overdue') return diff < 0;
+  return diff <= 7;
 }
 
 export default function App() {
-  const [state, setState] = useState<PersistedState>(() => loadState());
-  const [activeCardId, setActiveCardId] = useState<string | null>(null);
-  const [editingCard, setEditingCard] = useState<QuestCard | null>(null);
-  const [isCreatingModal, setIsCreatingModal] = useState(false);
-  const [galleryOpen, setGalleryOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterTag, setFilterTag] = useState<QuestTag | 'all'>('all');
-  const [filterDiff, setFilterDiff] = useState<Difficulty | 'all'>('all');
-  const [sortMode, setSortMode] = useState<'manual' | 'rank' | 'newest'>('manual');
-  const [speech, setSpeech] = useState(() => ART_GALLERY[loadState().companionId].greetings[0]);
-  const [bursts, setBursts] = useState<BurstEvent[]>([]);
-  const [toasts, setToasts] = useState<FloatingToast[]>([]);
-  const [levelUpBanner, setLevelUpBanner] = useState<{ level: number; title: string } | null>(null);
+  const [state, dispatch] = useReducer(boardReducer, undefined, loadState);
+  const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [view, setView] = useState<ViewFilter>('all');
+  const [tagFilter, setTagFilter] = useState<TaskTag | 'all'>('all');
+  const [priorityFilter, setPriorityFilter] = useState<Priority | 'all'>('all');
+  const [sort, setSort] = useState<SortMode>('manual');
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const dragFrom = useRef<ColumnId | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const { canInstall, install } = useInstallPrompt();
 
-  const burstCounter = useRef(1);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const soundEnabledRef = useRef(state.soundEnabled);
-  soundEnabledRef.current = state.soundEnabled;
+  // Keep the latest state reachable from stable callbacks without re-creating them.
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const theme = BOARD_THEMES[state.themeId];
 
-  // Sync html & body background with active theme to eliminate white overscroll flash
+  // Apply theme colours as CSS variables (also colours the overscroll area and the app title bar).
   useEffect(() => {
-    document.documentElement.style.backgroundColor = theme.pageBg;
-    document.body.style.backgroundColor = theme.pageBg;
-  }, [theme.pageBg]);
+    const root = document.documentElement;
+    for (const [key, value] of Object.entries(theme.vars)) root.style.setProperty(key, value);
+    root.style.colorScheme = theme.isDark ? 'dark' : 'light';
+    root.style.setProperty('--date-icon-filter', theme.isDark ? 'invert(0.85)' : 'none');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.vars['--bg']);
+  }, [theme]);
 
-  // Debounced persistence — never blocks frames during drag
+  // Debounced save; skipped mid-drag so dragging never stutters.
   useEffect(() => {
-    if (activeCardId) return;
-    const timer = window.setTimeout(() => saveState(state), 220);
+    if (activeId) return;
+    const timer = window.setTimeout(() => saveState(state), 250);
     return () => window.clearTimeout(timer);
-  }, [state, activeCardId]);
+  }, [state, activeId]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
-    }),
+  // ---------- Feedback ----------
+
+  const dismissToast = useCallback((id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
+
+  const pushToast = useCallback(
+    (toast: Omit<Toast, 'id'>, ms = 3000) => {
+      const id = ++toastId.current;
+      setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+      window.setTimeout(() => dismissToast(id), ms);
+    },
+    [dismissToast],
   );
 
-  const activeCard = useMemo(
-    () => state.cards.find((c) => c.id === activeCardId) ?? null,
-    [state.cards, activeCardId],
+  const play = useCallback((name: keyof typeof sfx) => sfx[name](stateRef.current.soundEnabled), []);
+
+  const announceTransition = useCallback(
+    (task: Task, from: ColumnId, to: ColumnId) => {
+      if (to === 'done' && from !== 'done') {
+        play('complete');
+        pushToast({
+          tone: 'done',
+          text: 'Task done — a lantern lights up',
+          subtext: task.repeat !== 'none' ? `${task.title} · next one added to To Do` : task.title,
+        });
+      } else if (from !== to) {
+        play('drop');
+      }
+    },
+    [play, pushToast],
   );
 
-  const cardsByColumn = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const map: Record<ColumnId, QuestCard[]> = { todo: [], 'in-progress': [], done: [] };
-    const rankOrder: Record<Difficulty, number> = { boss: 4, epic: 3, normal: 2, easy: 1 };
+  // ---------- Task actions ----------
 
-    for (const card of state.cards) {
-      if (filterTag !== 'all' && card.tag !== filterTag) continue;
-      if (filterDiff !== 'all' && card.difficulty !== filterDiff) continue;
-      if (q && !card.title.toLowerCase().includes(q) && !card.description.toLowerCase().includes(q)) continue;
-      map[card.columnId].push(card);
+  const openNew = useCallback(() => setEditing({ task: blankTask(), isNew: true }), []);
+  const openEdit = useCallback((task: Task) => setEditing({ task, isNew: false }), []);
+
+  const moveTask = useCallback(
+    (task: Task, columnId: ColumnId) => {
+      dispatch({ type: 'move', id: task.id, columnId });
+      announceTransition(task, task.columnId, columnId);
+    },
+    [announceTransition],
+  );
+
+  const quickAdd = useCallback(
+    (columnId: ColumnId, title: string, priority: Priority) => {
+      const task: Task = { ...blankTask(), title, priority, columnId };
+      dispatch({ type: 'add', task });
+      if (columnId === 'done') announceTransition(task, 'todo', 'done');
+      else play('add');
+    },
+    [announceTransition, play],
+  );
+
+  const toggleStep = useCallback((taskId: string, stepId: string) => dispatch({ type: 'toggle-step', taskId, stepId }), []);
+
+  const deleteTask = useCallback(
+    (id: string) => {
+      const index = stateRef.current.tasks.findIndex((t) => t.id === id);
+      const task = stateRef.current.tasks[index];
+      if (!task) return;
+      dispatch({ type: 'delete', id });
+      play('delete');
+      setEditing(null);
+      pushToast(
+        { tone: 'delete', text: 'Task deleted', subtext: task.title, action: { label: 'Undo', run: () => dispatch({ type: 'restore', task, index }) } },
+        6000,
+      );
+    },
+    [play, pushToast],
+  );
+
+  const saveTask = useCallback(
+    (task: Task, isNew: boolean) => {
+      const prevColumn = isNew ? 'todo' : (stateRef.current.tasks.find((t) => t.id === task.id)?.columnId ?? 'todo');
+      dispatch({ type: isNew ? 'add' : 'update', task });
+      setEditing(null);
+      if (task.columnId === 'done' && prevColumn !== 'done') announceTransition(task, prevColumn, 'done');
+      else {
+        play('add');
+        pushToast({ tone: 'info', text: isNew ? 'Task added' : 'Task saved', subtext: task.title });
+      }
+    },
+    [announceTransition, play, pushToast],
+  );
+
+  // ---------- Filtering & stats ----------
+
+  const filtersActive = Boolean(search.trim()) || view !== 'all' || tagFilter !== 'all' || priorityFilter !== 'all';
+  const sortDisabled = sort !== 'manual' || filtersActive;
+
+  const tasksByColumn = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const map: Record<ColumnId, Task[]> = { todo: [], 'in-progress': [], done: [] };
+    for (const t of state.tasks) {
+      if (tagFilter !== 'all' && t.tag !== tagFilter) continue;
+      if (priorityFilter !== 'all' && t.priority !== priorityFilter) continue;
+      if (!matchesView(t, view)) continue;
+      if (q && !`${t.title}\n${t.description}\n${t.checklist.map((c) => c.text).join('\n')}`.toLowerCase().includes(q)) continue;
+      map[t.columnId].push(t);
     }
-
-    if (sortMode !== 'manual') {
+    if (sort !== 'manual') {
+      const byPriority = (a: Task, b: Task) => PRIORITY_META[b.priority].weight - PRIORITY_META[a.priority].weight;
+      const byDue = (a: Task, b: Task) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999');
       for (const col of COLUMN_IDS) {
-        map[col].sort((a, b) =>
-          sortMode === 'rank'
-            ? rankOrder[b.difficulty] - rankOrder[a.difficulty]
-            : b.createdAt - a.createdAt,
-        );
+        map[col].sort((a, b) => (sort === 'priority' ? byPriority(a, b) || byDue(a, b) : byDue(a, b) || byPriority(a, b)));
       }
     }
-
     return map;
-  }, [state.cards, searchQuery, filterTag, filterDiff, sortMode]);
+  }, [state.tasks, search, view, tagFilter, priorityFilter, sort]);
 
-  const completionPct = useMemo(() => {
-    if (state.cards.length === 0) return 0;
-    const doneCount = state.cards.filter((c) => c.columnId === 'done').length;
-    return Math.round((doneCount / state.cards.length) * 100);
-  }, [state.cards]);
+  const today = toDateKey(new Date());
+  const stats = useMemo(() => {
+    const weekStart = startOfWeek(new Date()).getTime();
+    const weekCounts = [0, 0, 0, 0, 0, 0, 0];
+    for (const c of state.completions) {
+      if (c < weekStart) continue;
+      const idx = Math.floor((c - weekStart) / 86_400_000);
+      if (idx >= 0 && idx < 7) weekCounts[idx] += 1;
+    }
+    let dueToday = 0;
+    let overdue = 0;
+    let open = 0;
+    for (const t of state.tasks) {
+      if (t.columnId === 'done') continue;
+      open += 1;
+      if (t.dueDate === today) dueToday += 1;
+      else if (t.dueDate && t.dueDate < today) overdue += 1;
+    }
+    return { weekCounts, dueToday, overdue, open };
+    // `today` changes the result at midnight even if nothing else did.
+  }, [state.completions, state.tasks, today]);
 
-  const pushToast = useCallback((text: string, tone: FloatingToast['tone'], subtext?: string) => {
-    const id = `toast-${Date.now()}-${Math.random()}`;
-    setToasts((prev) => [...prev.slice(-2), { id, text, subtext, tone }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2550);
+  const resetFilters = useCallback(() => {
+    setSearch('');
+    setView('all');
+    setTagFilter('all');
+    setPriorityFilter('all');
   }, []);
 
-  const triggerBurst = useCallback((x: number, y: number, big = false) => {
-    const id = ++burstCounter.current;
-    setBursts((prev) => [...prev, { id, x, y, big }]);
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== id));
-    }, 750);
-  }, []);
+  const showView = useCallback((v: 'today' | 'overdue') => setView((cur) => (cur === v ? 'all' : v)), []);
 
-  const grantXp = useCallback(
-    (
-      xpGain: number,
-      shardGain: number,
-      toastSubtext: string,
-      x: number,
-      y: number,
-      updateDaily?: (daily: PersistedState['stats']['daily']) => PersistedState['stats']['daily'],
-      countCompletion = false,
-    ) => {
-      const today = getTodayKey();
-      const yesterday = getYesterdayKey();
+  // ---------- Keyboard shortcuts ----------
 
-      setState((prev) => {
-        const prevLevel = getLevelInfo(prev.stats.xp).level;
-        const nextXp = prev.stats.xp + xpGain;
-        const nextLevelInfo = getLevelInfo(nextXp);
-        const comp = ART_GALLERY[prev.companionId];
-        setSpeech(comp.celebrations[Math.floor(Math.random() * comp.celebrations.length)]);
-
-        let nextStreak = prev.stats.streak;
-        if (countCompletion && prev.stats.lastCompletedDate !== today) {
-          nextStreak = prev.stats.lastCompletedDate === yesterday ? prev.stats.streak + 1 : 1;
-        }
-
-        const baseDaily = prev.stats.daily.date === today ? prev.stats.daily : getFreshDaily();
-        const nextDaily = updateDaily ? updateDaily(baseDaily) : baseDaily;
-
-        const leveledUp = nextLevelInfo.level > prevLevel;
-        triggerBurst(x, y, leveledUp);
-
-        if (leveledUp) {
-          sfx.levelUp(prev.soundEnabled);
-          setLevelUpBanner({ level: nextLevelInfo.level, title: nextLevelInfo.title });
-          pushToast(`LEVEL UP · LVL ${nextLevelInfo.level}`, 'level', nextLevelInfo.title);
-          window.setTimeout(() => setLevelUpBanner(null), 3200);
-        } else {
-          sfx.complete(prev.soundEnabled);
-          pushToast(`+${xpGain} XP · +${shardGain} Shards`, 'xp', toastSubtext);
-        }
-
-        return {
-          ...prev,
-          stats: {
-            xp: nextXp,
-            stardust: prev.stats.stardust + shardGain,
-            completedCount: prev.stats.completedCount + (countCompletion ? 1 : 0),
-            streak: nextStreak,
-            lastCompletedDate: countCompletion ? today : prev.stats.lastCompletedDate,
-            daily: nextDaily,
-          },
-        };
-      });
-    },
-    [pushToast, triggerBurst],
-  );
-
-  const awardQuestCompletion = useCallback(
-    (card: QuestCard, x: number, y: number) => {
-      const diff = DIFFICULTY_META[card.difficulty];
-      const isHighRank = card.difficulty === 'epic' || card.difficulty === 'boss';
-      grantXp(
-        diff.xp,
-        diff.stardust,
-        card.title,
-        x,
-        y,
-        (d) => ({
-          ...d,
-          clearedToday: d.clearedToday + 1,
-          highRankCleared: d.highRankCleared + (isHighRank ? 1 : 0),
-        }),
-        true,
-      );
-    },
-    [grantXp],
-  );
-
-  const handleFocusComplete = useCallback(() => {
-    grantXp(
-      40,
-      20,
-      'Focus Session Complete',
-      window.innerWidth / 2,
-      180,
-      (d) => ({ ...d, focusSessions: d.focusSessions + 1 }),
-      false,
-    );
-  }, [grantXp]);
-
-  const handleClaimBounty = useCallback(
-    (bountyId: BountyId, clientX: number, clientY: number) => {
-      const bounty = DAILY_BOUNTIES.find((b) => b.id === bountyId);
-      if (!bounty) return;
-      grantXp(
-        bounty.xp,
-        bounty.shards,
-        `Bounty: ${bounty.label}`,
-        clientX,
-        clientY,
-        (d) => (d.claimed.includes(bountyId) ? d : { ...d, claimed: [...d.claimed, bountyId] }),
-        false,
-      );
-    },
-    [grantXp],
-  );
-
-  const handleOpenNewModal = useCallback(() => {
-    setIsCreatingModal(true);
-    setEditingCard({
-      id: `quest-${Date.now()}`,
-      title: '',
-      description: '',
-      columnId: 'todo',
-      difficulty: 'normal',
-      tag: 'coding',
-      coverArt: undefined,
-      checklist: [],
-      rewarded: false,
-      createdAt: Date.now(),
-    });
-  }, []);
-
-  // Keyboard shortcuts: N = New Quest, / = Search, Esc = Close modals
+  const modalOpen = Boolean(editing) || studioOpen;
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const inInput =
-        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-
-      if (e.key === 'Escape') {
-        setEditingCard(null);
-        setIsCreatingModal(false);
-        setGalleryOpen(false);
-        return;
-      }
-
-      if (inInput) return;
-
+    const onKey = (e: KeyboardEvent) => {
+      if (modalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
-        handleOpenNewModal();
+        openNew();
       } else if (e.key === '/') {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        searchRef.current?.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleOpenNewModal]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modalOpen, openNew]);
 
-  const handleAddQuick = useCallback(
-    (columnId: ColumnId, title: string, difficulty: Difficulty) => {
-      const newCard: QuestCard = {
-        id: `quest-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        title,
-        description: '',
-        columnId,
-        difficulty,
-        tag: 'life',
-        checklist: [],
-        rewarded: columnId === 'done',
-        createdAt: Date.now(),
-      };
+  // ---------- Drag & drop ----------
 
-      setState((prev) => ({ ...prev, cards: [...prev.cards, newCard] }));
-      sfx.add(soundEnabledRef.current);
-
-      if (columnId === 'done') {
-        awardQuestCompletion(newCard, window.innerWidth / 2, window.innerHeight / 3);
-      } else {
-        setSpeech(`Added "${title}" to the queue.`);
-        pushToast('Quest added', 'info', title);
-      }
-    },
-    [awardQuestCompletion, pushToast],
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const handleEditCard = useCallback((card: QuestCard) => {
-    setIsCreatingModal(false);
-    setEditingCard(card);
+  const activeTask = useMemo(() => state.tasks.find((t) => t.id === activeId) ?? null, [state.tasks, activeId]);
+
+  const columnOf = useCallback((overId: string): ColumnId | null => {
+    if (isColumnId(overId)) return overId;
+    return stateRef.current.tasks.find((t) => t.id === overId)?.columnId ?? null;
   }, []);
 
-  const handleSaveCard = useCallback(
-    (updated: QuestCard) => {
-      const shouldAward = updated.columnId === 'done' && !updated.rewarded;
-      const finalCard: QuestCard = shouldAward ? { ...updated, rewarded: true } : updated;
-
-      setState((prev) => {
-        const exists = prev.cards.some((c) => c.id === finalCard.id);
-        return {
-          ...prev,
-          cards: exists
-            ? prev.cards.map((c) => (c.id === finalCard.id ? finalCard : c))
-            : [...prev.cards, finalCard],
-        };
-      });
-
-      if (shouldAward) {
-        awardQuestCompletion(finalCard, window.innerWidth / 2, window.innerHeight / 3);
-      } else {
-        sfx.add(soundEnabledRef.current);
-        pushToast(isCreatingModal ? 'Quest created' : 'Quest updated', 'info', finalCard.title);
-      }
-
-      setEditingCard(null);
-      setIsCreatingModal(false);
+  const onDragStart = useCallback(
+    (e: DragStartEvent) => {
+      const id = String(e.active.id);
+      setActiveId(id);
+      dragFrom.current = stateRef.current.tasks.find((t) => t.id === id)?.columnId ?? null;
+      play('pickup');
     },
-    [awardQuestCompletion, isCreatingModal, pushToast],
+    [play],
   );
 
-  const handleDeleteCard = useCallback(
-    (cardId: string) => {
-      setState((prev) => {
-        const target = prev.cards.find((c) => c.id === cardId);
-        if (target) {
-          pushToast('Quest deleted', 'delete', target.title);
-          setSpeech(`Removed "${target.title}".`);
-        }
-        return {
-          ...prev,
-          cards: prev.cards.filter((c) => c.id !== cardId),
-        };
-      });
-      sfx.delete(soundEnabledRef.current);
-      setEditingCard(null);
-      setIsCreatingModal(false);
+  const onDragOver = useCallback(
+    (e: DragOverEvent) => {
+      if (!e.over) return;
+      const overId = String(e.over.id);
+      if (overId === TRASH_DROP_ID) return;
+      const column = columnOf(overId);
+      if (column) dispatch({ type: 'drag-over', id: String(e.active.id), columnId: column });
     },
-    [pushToast],
+    [columnOf],
   );
 
-  const handleQuickComplete = useCallback(
-    (card: QuestCard, clientX: number, clientY: number) => {
-      const movingToDone = card.columnId !== 'done';
-      const nextCol: ColumnId = movingToDone ? 'done' : 'todo';
-      const shouldAward = movingToDone && !card.rewarded;
+  const onDragEnd = useCallback(
+    (e: DragEndEvent) => {
+      const id = String(e.active.id);
+      const from = dragFrom.current;
+      setActiveId(null);
+      dragFrom.current = null;
+      if (!from) return;
 
-      setState((prev) => ({
-        ...prev,
-        cards: prev.cards.map((c) =>
-          c.id === card.id ? { ...c, columnId: nextCol, rewarded: c.rewarded || shouldAward } : c,
-        ),
-      }));
-
-      if (shouldAward) {
-        awardQuestCompletion(card, clientX, clientY);
-      } else if (movingToDone) {
-        sfx.drop(soundEnabledRef.current);
-        triggerBurst(clientX, clientY, false);
-      } else {
-        sfx.pickup(soundEnabledRef.current);
-        setSpeech(`Moved "${card.title}" back to Quest Log.`);
-      }
-    },
-    [awardQuestCompletion, triggerBurst],
-  );
-
-  const handleMoveColumn = useCallback(
-    (card: QuestCard, targetColumn: ColumnId, clientX: number, clientY: number) => {
-      const shouldAward = targetColumn === 'done' && !card.rewarded;
-
-      setState((prev) => ({
-        ...prev,
-        cards: prev.cards.map((c) =>
-          c.id === card.id ? { ...c, columnId: targetColumn, rewarded: c.rewarded || shouldAward } : c,
-        ),
-      }));
-
-      if (shouldAward) {
-        awardQuestCompletion(card, clientX, clientY);
-      } else {
-        sfx.drop(soundEnabledRef.current);
-      }
-    },
-    [awardQuestCompletion],
-  );
-
-  const handleDragStart = useCallback((event: DragStartEvent) => {
-    setActiveCardId(String(event.active.id));
-    sfx.pickup(soundEnabledRef.current);
-  }, []);
-
-  const handleDragOver = useCallback((event: DragOverEvent) => {
-    const { active, over } = event;
-    if (!over) return;
-
-    const activeId = String(active.id);
-    const overId = String(over.id);
-    if (overId === TRASH_DROP_ID || activeId === overId) return;
-
-    setState((prev) => {
-      const activeIdx = prev.cards.findIndex((c) => c.id === activeId);
-      if (activeIdx === -1) return prev;
-      const dragged = prev.cards[activeIdx];
-
-      const overColumn: ColumnId | null = isColumnId(overId)
-        ? overId
-        : (prev.cards.find((c) => c.id === overId)?.columnId ?? null);
-
-      if (!overColumn || dragged.columnId === overColumn) return prev;
-
-      const updatedCards = [...prev.cards];
-      updatedCards[activeIdx] = { ...dragged, columnId: overColumn };
-      return { ...prev, cards: updatedCards };
-    });
-  }, []);
-
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      const { active, over } = event;
-      const activeId = String(active.id);
-      setActiveCardId(null);
-
-      if (!over) return;
-      const overId = String(over.id);
-
+      const overId = e.over ? String(e.over.id) : null;
       if (overId === TRASH_DROP_ID) {
-        handleDeleteCard(activeId);
+        deleteTask(id);
         return;
       }
-
-      const draggedCard = state.cards.find((c) => c.id === activeId);
-      if (!draggedCard) return;
-
-      if (!isColumnId(overId) && activeId !== overId) {
-        setState((prev) => {
-          const oldIndex = prev.cards.findIndex((c) => c.id === activeId);
-          const newIndex = prev.cards.findIndex((c) => c.id === overId);
-          if (oldIndex === -1 || newIndex === -1) return prev;
-          return { ...prev, cards: arrayMove(prev.cards, oldIndex, newIndex) };
-        });
+      if (!overId) {
+        dispatch({ type: 'drag-over', id, columnId: from });
+        return;
       }
+      if (!sortDisabled && !isColumnId(overId) && overId !== id) dispatch({ type: 'reorder', activeId: id, overId });
 
-      const landedColumn: ColumnId = isColumnId(overId)
-        ? overId
-        : (state.cards.find((c) => c.id === overId)?.columnId ?? draggedCard.columnId);
-
-      if (landedColumn === 'done' && !draggedCard.rewarded) {
-        setState((prev) => ({
-          ...prev,
-          cards: prev.cards.map((c) => (c.id === activeId ? { ...c, columnId: 'done', rewarded: true } : c)),
-        }));
-        const rect = active.rect.current.translated;
-        const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-        const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 3;
-        awardQuestCompletion(draggedCard, cx, cy);
-      } else {
-        sfx.drop(soundEnabledRef.current);
-      }
+      const task = stateRef.current.tasks.find((t) => t.id === id);
+      const landed = columnOf(overId) ?? task?.columnId ?? from;
+      if (landed !== task?.columnId) dispatch({ type: 'drag-over', id, columnId: landed });
+      dispatch({ type: 'drag-settle', id, from });
+      if (task) announceTransition(task, from, landed);
     },
-    [awardQuestCompletion, handleDeleteCard, state.cards],
+    [announceTransition, columnOf, deleteTask, sortDisabled],
   );
 
-  const handleSelectTheme = useCallback((themeId: ThemeId) => {
-    setState((prev) => ({
-      ...prev,
-      themeId,
-      headerBannerId: BOARD_THEMES[themeId].defaultBanner,
-    }));
-    sfx.add(soundEnabledRef.current);
-    setSpeech(`Theme switched to ${BOARD_THEMES[themeId].name}.`);
+  const onDragCancel = useCallback(() => {
+    if (activeId && dragFrom.current) dispatch({ type: 'drag-over', id: activeId, columnId: dragFrom.current });
+    setActiveId(null);
+    dragFrom.current = null;
+  }, [activeId]);
+
+  // ---------- Appearance & backups ----------
+
+  const selectTheme = useCallback((themeId: ThemeId) => dispatch({ type: 'set-theme', themeId }), []);
+  const cycleBanner = useCallback((dir: -1 | 1) => {
+    const idx = BANNER_ART_LIST.findIndex((a) => a.id === stateRef.current.headerBannerId);
+    const next = BANNER_ART_LIST[(idx + dir + BANNER_ART_LIST.length) % BANNER_ART_LIST.length];
+    dispatch({ type: 'set-header-banner', artId: next.id });
   }, []);
+  const toggleSound = useCallback(() => dispatch({ type: 'toggle-sound' }), []);
+  const openStudio = useCallback(() => setStudioOpen(true), []);
 
-  const handleCycleBanner = useCallback((dir: -1 | 1) => {
-    setState((prev) => {
-      const idx = BANNER_ART_LIST.findIndex((a) => a.id === prev.headerBannerId);
-      const nextIdx = idx === -1 ? 0 : (idx + dir + BANNER_ART_LIST.length) % BANNER_ART_LIST.length;
-      const nextArt = BANNER_ART_LIST[nextIdx];
-      setSpeech(`Header banner: ${nextArt.name}.`);
-      return { ...prev, headerBannerId: nextArt.id };
-    });
-  }, []);
-
-  const handleSelectCompanion = useCallback((companionId: ArtId) => {
-    setState((prev) => ({ ...prev, companionId }));
-    setSpeech(ART_GALLERY[companionId].greetings[0]);
-  }, []);
-
-  const handleSelectHeaderBanner = useCallback((headerBannerId: ArtId) => {
-    setState((prev) => ({ ...prev, headerBannerId }));
-    setSpeech(`Header banner set to ${ART_GALLERY[headerBannerId].name}.`);
-  }, []);
-
-  const handleSelectColumnBanner = useCallback((columnId: ColumnId, artId: ArtId) => {
-    setState((prev) => ({
-      ...prev,
-      columnBanners: { ...prev.columnBanners, [columnId]: artId },
-    }));
-  }, []);
-
-  const handleToggleSound = useCallback(() => {
-    setState((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
-  }, []);
-
-  const handleOpenGallery = useCallback(() => setGalleryOpen(true), []);
-
-  const handleExportBackup = useCallback(() => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const exportBackup = useCallback(() => {
+    const blob = new Blob([JSON.stringify(stateRef.current, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `kana-quest-board-${getTodayKey()}.json`;
+    a.download = `kana-board-${toDateKey(new Date())}.json`;
     a.click();
-    URL.revokeObjectURL(url);
-    pushToast('Backup exported', 'info');
-  }, [pushToast, state]);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    pushToast({ tone: 'info', text: 'Backup downloaded' });
+  }, [pushToast]);
 
-  const handleImportBackup = useCallback(
-    (jsonText: string) => {
+  const importBackup = useCallback(
+    (json: string) => {
+      let next = null;
       try {
-        const parsed = JSON.parse(jsonText) as Partial<PersistedState>;
-        if (!Array.isArray(parsed.cards)) {
-          pushToast('Invalid backup file', 'delete');
-          return;
-        }
-        const fallback = getDefaultState();
-        setState({
-          cards: parsed.cards,
-          stats: parsed.stats ? { ...fallback.stats, ...parsed.stats } : fallback.stats,
-          themeId: parsed.themeId ?? fallback.themeId,
-          companionId: parsed.companionId && parsed.companionId in ART_GALLERY ? parsed.companionId : fallback.companionId,
-          headerBannerId:
-            parsed.headerBannerId && parsed.headerBannerId in ART_GALLERY ? parsed.headerBannerId : fallback.headerBannerId,
-          columnBanners: parsed.columnBanners ?? fallback.columnBanners,
-          soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : fallback.soundEnabled,
-        });
-        setGalleryOpen(false);
-        pushToast('Backup imported', 'xp');
+        next = sanitizeState(JSON.parse(json));
       } catch {
-        pushToast('Could not read JSON file', 'delete');
+        next = null;
       }
+      if (!next) {
+        pushToast({ tone: 'delete', text: 'That file isn’t a KANA backup' });
+        return;
+      }
+      dispatch({ type: 'replace', state: next });
+      setStudioOpen(false);
+      pushToast({ tone: 'info', text: 'Backup restored', subtext: `${next.tasks.length} tasks` });
     },
     [pushToast],
   );
 
-  const handleResetDemo = useCallback(() => {
-    const fresh = getDefaultState();
-    setState(fresh);
-    setSpeech(ART_GALLERY[fresh.companionId].greetings[0]);
-    setGalleryOpen(false);
-    pushToast('Board reset', 'info');
+  const resetBoard = useCallback(() => {
+    dispatch({ type: 'replace', state: getDefaultState() });
+    setStudioOpen(false);
+    pushToast({ tone: 'info', text: 'Board reset' });
   }, [pushToast]);
 
-  const hasFilters = Boolean(searchQuery.trim() || filterTag !== 'all' || filterDiff !== 'all');
-
   return (
-    <div
-      className="min-h-screen w-full"
-      style={{ backgroundColor: theme.pageBg, color: theme.textPrimary }}
-    >
-      <SparkleBurst bursts={bursts} />
+    <div className="flex min-h-screen flex-col bg-bg text-ink">
+      <a href="#board" className="skip-link">
+        Skip to board
+      </a>
 
-      {/* Level Up Banner */}
-      {levelUpBanner && (
-        <div className="pointer-events-none fixed inset-x-0 top-5 z-50 flex justify-center px-4">
-          <div
-            className="flex items-center gap-3 rounded-xl border px-5 py-3 shadow-2xl"
-            style={{
-              backgroundColor: theme.surfaceElevated,
-              borderColor: theme.borderHover,
-            }}
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-400 text-slate-950">
-              <Trophy className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="font-mono-num text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                Rank Up
-              </p>
-              <p className="font-display text-base font-bold">
-                LVL {levelUpBanner.level} · {levelUpBanner.title}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Lightweight Toasts */}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className="animate-toast-slide rounded-xl border px-4 py-2.5 shadow-lg"
-            style={{
-              backgroundColor: theme.surfaceElevated,
-              borderColor:
-                toast.tone === 'level'
-                  ? 'rgba(251,191,36,0.5)'
-                  : toast.tone === 'delete'
-                    ? 'rgba(244,63,94,0.45)'
-                    : theme.borderHover,
-            }}
-          >
-            <p className="font-display text-xs font-bold">{toast.text}</p>
-            {toast.subtext && (
-              <p className="text-[11px]" style={{ color: theme.textMuted }}>
-                {toast.subtext}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Main Layout */}
-      <div className="mx-auto flex max-w-7xl flex-col gap-3.5 px-4 py-5 sm:px-6 lg:px-8">
-        <PlayerHud
-          stats={state.stats}
-          theme={theme}
-          companionId={state.companionId}
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pb-6 pt-6 sm:px-6 lg:px-8">
+        <Header
           headerBannerId={state.headerBannerId}
-          speech={speech}
+          themeId={state.themeId}
           soundEnabled={state.soundEnabled}
-          onToggleSound={handleToggleSound}
-          onSelectTheme={handleSelectTheme}
-          onCycleBanner={handleCycleBanner}
-          onOpenGallery={handleOpenGallery}
-          onQuickAdd={handleOpenNewModal}
+          canInstall={canInstall}
+          onInstall={install}
+          onToggleSound={toggleSound}
+          onSelectTheme={selectTheme}
+          onCycleBanner={cycleBanner}
+          onOpenStudio={openStudio}
+          onNewTask={openNew}
         />
 
-        <FocusAndBountiesBar
-          theme={theme}
-          daily={state.stats.daily}
-          onFocusComplete={handleFocusComplete}
-          onClaimBounty={handleClaimBounty}
+        <TownPanel weekCounts={stats.weekCounts} dueToday={stats.dueToday} overdue={stats.overdue} open={stats.open} onShowView={showView} />
+
+        <Toolbar
+          searchRef={searchRef}
+          search={search}
+          view={view}
+          tag={tagFilter}
+          priority={priorityFilter}
+          sort={sort}
+          onSearch={setSearch}
+          onView={setView}
+          onTag={setTagFilter}
+          onPriority={setPriorityFilter}
+          onSort={setSort}
+          onReset={resetFilters}
         />
 
-        {/* Compact Search & Filter Bar */}
-        <div
-          className="flex flex-col gap-2.5 rounded-xl border px-3.5 py-2.5 md:flex-row md:items-center md:justify-between"
-          style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-        >
-          <div className="relative flex-1 md:max-w-xs">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
-              style={{ color: theme.textMuted }}
-            />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search quests (press /)..."
-              className="w-full rounded-lg border py-1.5 pl-8 pr-7 text-xs font-medium outline-none"
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                borderColor: theme.border,
-                color: theme.textPrimary,
-              }}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: theme.textMuted }}>
-              <Filter className="h-3 w-3" />
-              Filter:
-            </span>
-
-            {(Object.keys(TAG_META) as QuestTag[]).map((t) => {
-              const meta = TAG_META[t];
-              const active = filterTag === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setFilterTag(active ? 'all' : t)}
-                  className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
-                    active ? (theme.isDark ? meta.pillDark : meta.pillLight) : ''
-                  }`}
-                  style={
-                    active
-                      ? undefined
-                      : { backgroundColor: theme.surfaceElevated, borderColor: theme.border, color: theme.textSecondary }
-                  }
-                >
-                  {meta.label}
-                </button>
-              );
-            })}
-
-            <span className="mx-1 hidden h-3.5 w-px sm:inline-block" style={{ backgroundColor: theme.border }} />
-
-            {(['easy', 'normal', 'epic', 'boss'] as Difficulty[]).map((d) => {
-              const meta = DIFFICULTY_META[d];
-              const active = filterDiff === d;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setFilterDiff(active ? 'all' : d)}
-                  className={`rounded-md border px-2 py-1 font-mono-num text-[11px] font-bold transition-colors ${
-                    active ? (theme.isDark ? meta.pillDark : meta.pillLight) : ''
-                  }`}
-                  style={
-                    active
-                      ? undefined
-                      : { backgroundColor: theme.surfaceElevated, borderColor: theme.border, color: theme.textMuted }
-                  }
-                >
-                  {meta.rank}
-                </button>
-              );
-            })}
-
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterTag('all');
-                  setFilterDiff('all');
-                }}
-                className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-1 text-[11px] font-semibold text-rose-400 hover:bg-rose-500/25"
-              >
-                <X className="h-3 w-3" />
-                Reset
-              </button>
-            )}
-
-            <span className="mx-1 hidden h-3.5 w-px sm:inline-block" style={{ backgroundColor: theme.border }} />
-
-            <button
-              type="button"
-              onClick={() =>
-                setSortMode((m) => (m === 'manual' ? 'rank' : m === 'rank' ? 'newest' : 'manual'))
-              }
-              title="Cycle card sort order"
-              className="inline-flex items-center gap-1 rounded-md border px-2 py-1 font-mono-num text-[11px] font-semibold transition-colors"
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                borderColor: sortMode !== 'manual' ? theme.borderHover : theme.border,
-                color: theme.textSecondary,
-              }}
-            >
-              <ArrowUpDown className="h-3 w-3" />
-              {sortMode === 'manual' ? 'Manual' : sortMode === 'rank' ? 'Rank S→C' : 'Newest'}
-            </button>
-
-            <span
-              className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono-num text-[11px] font-bold"
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                borderColor: theme.border,
-                color: theme.textSecondary,
-              }}
-              title="Board completion progress"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              {completionPct}%
-            </span>
-          </div>
-        </div>
-
-        {/* Kanban Columns */}
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDragEnd={handleDragEnd}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={onDragCancel}
         >
-          <main className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <main id="board" className="grid grid-cols-1 gap-x-5 gap-y-6 pt-2 lg:grid-cols-3">
             {COLUMNS.map((col) => (
               <KanbanColumn
                 key={col.id}
                 column={col}
                 bannerArtId={state.columnBanners[col.id]}
-                theme={theme}
-                cards={cardsByColumn[col.id]}
-                onAddQuick={handleAddQuick}
-                onEditCard={handleEditCard}
-                onQuickComplete={handleQuickComplete}
-                onMoveColumn={handleMoveColumn}
+                tasks={tasksByColumn[col.id]}
+                sortDisabled={sortDisabled}
+                onQuickAdd={quickAdd}
+                onEdit={openEdit}
+                onMove={moveTask}
+                onToggleStep={toggleStep}
               />
             ))}
           </main>
 
-          <TrashDropZone visible={Boolean(activeCardId)} theme={theme} />
+          <TrashDropZone visible={Boolean(activeId)} />
 
-          <DragOverlay dropAnimation={null}>
-            {activeCard ? (
-              <div className="w-[320px]">
-                <QuestCardItem
-                  card={activeCard}
-                  theme={theme}
-                  onEdit={() => {}}
-                  onQuickComplete={() => {}}
-                  isOverlay
-                />
-              </div>
-            ) : null}
-          </DragOverlay>
+          <DragOverlay dropAnimation={null}>{activeTask ? <TaskCardOverlay task={activeTask} /> : null}</DragOverlay>
         </DndContext>
 
-        <footer className="pb-2 pt-1 text-center font-mono-num text-[11px]" style={{ color: theme.textMuted }}>
-          Shortcuts: [N] New Quest · [/] Search · [Esc] Close · Auto-saved locally
-        </footer>
+        {sortDisabled && (
+          <p className="text-center text-[11px] text-muted">Reordering inside a column is paused while sorting or filtering. You can still drag between columns.</p>
+        )}
       </div>
 
-      {/* Modals */}
-      {editingCard && (
-        <QuestModal
-          key={editingCard.id}
-          card={editingCard}
-          theme={theme}
-          isNew={isCreatingModal}
-          onClose={() => {
-            setEditingCard(null);
-            setIsCreatingModal(false);
-          }}
-          onSave={handleSaveCard}
-          onDelete={handleDeleteCard}
+      <footer className="mt-4">
+        <p className="pb-2 text-center font-pixel text-[10px] uppercase tracking-wider text-muted">
+          [N] new task · [/] search · [Esc] close · saved in this browser
+        </p>
+        <Skyline />
+      </footer>
+
+      {editing && (
+        <TaskModal
+          key={editing.task.id}
+          task={editing.task}
+          isNew={editing.isNew}
+          onClose={() => setEditing(null)}
+          onSave={(task) => saveTask(task, editing.isNew)}
+          onDelete={deleteTask}
         />
       )}
 
-      <CompanionModal
-        open={galleryOpen}
-        theme={theme}
-        companionId={state.companionId}
-        headerBannerId={state.headerBannerId}
-        columnBanners={state.columnBanners}
-        stats={state.stats}
-        onClose={() => setGalleryOpen(false)}
-        onSelectCompanion={handleSelectCompanion}
-        onSelectHeaderBanner={handleSelectHeaderBanner}
-        onSelectColumnBanner={handleSelectColumnBanner}
-        onSelectTheme={handleSelectTheme}
-        onExportBackup={handleExportBackup}
-        onImportBackup={handleImportBackup}
-        onResetDemo={handleResetDemo}
-      />
+      {studioOpen && (
+        <StudioModal
+          themeId={state.themeId}
+          headerBannerId={state.headerBannerId}
+          columnBanners={state.columnBanners}
+          onClose={() => setStudioOpen(false)}
+          onSelectTheme={selectTheme}
+          onSelectHeaderBanner={(artId: ArtId) => dispatch({ type: 'set-header-banner', artId })}
+          onSelectColumnBanner={(columnId: ColumnId, artId: ArtId) => dispatch({ type: 'set-column-banner', columnId, artId })}
+          onExport={exportBackup}
+          onImport={importBackup}
+          onReset={resetBoard}
+        />
+      )}
+
+      <Toasts toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

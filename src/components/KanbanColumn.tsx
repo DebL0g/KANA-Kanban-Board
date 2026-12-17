@@ -2,237 +2,166 @@ import { memo, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Plus, X } from 'lucide-react';
-import { ART_GALLERY, DIFFICULTY_META, type ColumnConfig } from '../data/artAndThemes';
-import type { ArtId, BoardTheme, ColumnId, Difficulty, QuestCard } from '../types';
-import { QuestCardItem } from './QuestCardItem';
+import { ART_GALLERY } from '../data/art';
+import { PRIORITY_META, PRIORITY_ORDER, type ColumnConfig } from '../data/board';
+import type { ArtId, ColumnId, Priority, Task } from '../types';
+import { RoofStrip } from './pixel/PixelDecor';
+import { TaskCard } from './TaskCard';
 
 interface KanbanColumnProps {
   column: ColumnConfig;
   bannerArtId: ArtId;
-  theme: BoardTheme;
-  cards: QuestCard[];
-  onAddQuick: (columnId: ColumnId, title: string, difficulty: Difficulty) => void;
-  onEditCard: (card: QuestCard) => void;
-  onQuickComplete: (card: QuestCard, clientX: number, clientY: number) => void;
-  onMoveColumn: (card: QuestCard, targetColumn: ColumnId, clientX: number, clientY: number) => void;
+  tasks: Task[];
+  sortDisabled: boolean;
+  onQuickAdd: (columnId: ColumnId, title: string, priority: Priority) => void;
+  onEdit: (task: Task) => void;
+  onMove: (task: Task, column: ColumnId) => void;
+  onToggleStep: (taskId: string, stepId: string) => void;
 }
 
 export const KanbanColumn = memo(function KanbanColumn({
   column,
   bannerArtId,
-  theme,
-  cards,
-  onAddQuick,
-  onEditCard,
-  onQuickComplete,
-  onMoveColumn,
+  tasks,
+  sortDisabled,
+  onQuickAdd,
+  onEdit,
+  onMove,
+  onToggleStep,
 }: KanbanColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: column.id,
-    data: { type: 'column', columnId: column.id },
-  });
-
-  const [isAdding, setIsAdding] = useState(false);
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
-
+  const [priority, setPriority] = useState<Priority>('medium');
   const art = ART_GALLERY[bannerArtId];
-  const columnXp = cards.reduce((sum, c) => sum + DIFFICULTY_META[c.difficulty].xp, 0);
 
-  function handleSubmit() {
+  function submit() {
     const trimmed = title.trim();
     if (!trimmed) return;
-    onAddQuick(column.id, trimmed, difficulty);
+    onQuickAdd(column.id, trimmed, priority);
     setTitle('');
-    setDifficulty('normal');
-    setIsAdding(false);
+    setPriority('medium');
+  }
+
+  function cancel() {
+    setAdding(false);
+    setTitle('');
   }
 
   return (
     <section
       ref={setNodeRef}
-      className="flex min-h-[460px] flex-col overflow-hidden rounded-2xl border transition-colors duration-150"
-      style={{
-        backgroundColor: theme.surface,
-        borderColor: isOver ? theme.borderHover : theme.border,
-      }}
+      aria-label={`${column.title} column`}
+      className={`relative flex min-h-[420px] flex-col rounded-b-xl border border-t-0 bg-surface transition-colors ${
+        isOver ? 'border-line-strong' : 'border-line'
+      }`}
     >
-      {/* Column Header Banner */}
+      {/* Pixel kawara roof over each column */}
+      <div className="-mx-1.5">
+        <RoofStrip />
+        <div className="h-1 bg-[var(--roof-dark)]" />
+      </div>
+
       <div className="relative h-24 overflow-hidden">
         <img
           src={art.src}
-          alt={column.title}
+          alt=""
+          loading="lazy"
           decoding="async"
           className={`h-full w-full object-cover ${art.scaleClass ?? ''}`}
           style={{ objectPosition: art.focalPoint }}
         />
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: theme.isDark
-              ? 'linear-gradient(180deg, rgba(11,14,20,0.18) 0%, rgba(18,22,33,0.55) 55%, rgba(18,22,33,0.98) 100%)'
-              : 'linear-gradient(180deg, rgba(15,23,42,0.1) 0%, rgba(255,255,255,0.5) 55%, rgba(255,255,255,0.98) 100%)',
-          }}
-        />
-
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between px-4 pb-2.5">
+        <div className="banner-fade pointer-events-none absolute inset-0" />
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between px-4 pb-2">
           <div>
-            <div className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${column.accentDot}`} />
-              <h2 className="font-display text-base font-bold" style={{ color: theme.textPrimary }}>
-                {column.title}
-              </h2>
-            </div>
-            <p className="text-[11px] font-medium" style={{ color: theme.textMuted }}>
-              {column.subtitle}
-            </p>
+            <p className="font-display text-[11px] leading-none text-ink-2">{column.kana}</p>
+            <h2 className="mt-1 flex items-center gap-2 font-display text-lg leading-none">
+              <span className="h-2.5 w-2.5" style={{ background: column.dot }} aria-hidden="true" />
+              {column.title}
+            </h2>
           </div>
-
-          <div className="flex items-center gap-1.5 font-mono-num text-[11px] font-bold">
-            <span
-              className="rounded-md border px-2 py-0.5"
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                borderColor: theme.border,
-                color: theme.textPrimary,
-              }}
-            >
-              {cards.length}
-            </span>
-            <span
-              className="rounded-md border px-2 py-0.5"
-              style={{
-                backgroundColor: theme.surfaceElevated,
-                borderColor: theme.border,
-                color: theme.textMuted,
-              }}
-            >
-              {columnXp} XP
-            </span>
-          </div>
+          <span className="rounded border border-line bg-surface-2 px-2 py-0.5 font-pixel text-[10px] text-ink-2">{tasks.length}</span>
         </div>
       </div>
 
-      {/* Cards Container */}
       <div className="flex flex-1 flex-col gap-2.5 p-3">
-        <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-          {cards.length === 0 ? (
-            <div
-              className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed px-4 py-10 text-center"
-              style={{ borderColor: theme.border }}
-            >
-              <p className="font-display text-sm font-semibold" style={{ color: theme.textSecondary }}>
-                {column.id === 'done' ? 'Drop completed quests here' : 'Empty queue'}
-              </p>
-              <p className="mt-0.5 text-xs" style={{ color: theme.textMuted }}>
-                Add a quest below or drag one in
-              </p>
+        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+          {tasks.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-md border border-dashed border-line px-4 py-10 text-center">
+              <p className="font-display text-sm text-ink-2">{column.id === 'done' ? 'Nothing finished yet' : 'Nothing here'}</p>
+              <p className="mt-1 text-xs text-muted">Drag a task in or add one below</p>
             </div>
           ) : (
-            cards.map((card) => (
-              <QuestCardItem
-                key={card.id}
-                card={card}
-                theme={theme}
-                onEdit={onEditCard}
-                onQuickComplete={onQuickComplete}
-                onMoveColumn={onMoveColumn}
+            tasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                sortDisabled={sortDisabled}
+                onEdit={onEdit}
+                onMove={onMove}
+                onToggleStep={onToggleStep}
               />
             ))
           )}
         </SortableContext>
       </div>
 
-      {/* Inline Quick Add */}
-      <div className="border-t p-3" style={{ borderColor: theme.border }}>
-        {isAdding ? (
-          <div
-            className="space-y-2.5 rounded-xl border p-3"
-            style={{
-              backgroundColor: theme.surfaceElevated,
-              borderColor: theme.border,
-            }}
-          >
+      <div className="border-t border-line p-3">
+        {adding ? (
+          <div className="space-y-2 rounded-md border border-line bg-surface-2 p-2.5">
             <input
               type="text"
               value={title}
+              autoFocus
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSubmit();
+                if (e.key === 'Enter') submit();
                 if (e.key === 'Escape') {
-                  setIsAdding(false);
-                  setTitle('');
+                  e.stopPropagation();
+                  cancel();
                 }
               }}
-              placeholder="Quest title..."
-              autoFocus
-              className="w-full rounded-lg border px-3 py-2 text-sm font-medium outline-none"
-              style={{
-                backgroundColor: theme.cardBg,
-                borderColor: theme.border,
-                color: theme.textPrimary,
-              }}
+              placeholder="Task title, then Enter"
+              aria-label={`New task in ${column.title}`}
+              className="field w-full px-2.5 py-1.5 text-sm"
             />
-
-            <div className="flex flex-wrap gap-1">
-              {(['easy', 'normal', 'epic', 'boss'] as Difficulty[]).map((d) => {
-                const meta = DIFFICULTY_META[d];
-                const active = difficulty === d;
-                return (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex gap-1" role="group" aria-label="Priority">
+                {PRIORITY_ORDER.map((p) => (
                   <button
-                    key={d}
+                    key={p}
                     type="button"
-                    onClick={() => setDifficulty(d)}
-                    className={`rounded-md border px-2 py-0.5 font-mono-num text-[10px] font-bold transition-colors ${
-                      active
-                        ? theme.isDark
-                          ? meta.pillDark
-                          : meta.pillLight
-                        : theme.isDark
-                          ? 'border-slate-700 bg-transparent text-slate-400 hover:text-slate-200'
-                          : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800'
-                    }`}
+                    onClick={() => setPriority(p)}
+                    aria-pressed={priority === p}
+                    title={`${PRIORITY_META[p].label} priority`}
+                    className="flex h-6 w-6 items-center justify-center rounded border"
+                    style={{
+                      borderColor: priority === p ? PRIORITY_META[p].color : 'var(--border)',
+                      background: priority === p ? `${PRIORITY_META[p].color}26` : 'transparent',
+                    }}
                   >
-                    {meta.rank} +{meta.xp}
+                    <span className="h-2 w-2" style={{ background: PRIORITY_META[p].color }} />
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSubmit}
-                className={`flex-1 rounded-lg py-1.5 font-display text-xs font-bold transition-colors ${theme.accentSolid}`}
-              >
-                Add Quest
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAdding(false);
-                  setTitle('');
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border"
-                style={{ borderColor: theme.border, color: theme.textMuted }}
-                aria-label="Cancel"
-              >
-                <X className="h-4 w-4" />
-              </button>
+                ))}
+              </div>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={submit} className="btn-accent py-1 text-xs">
+                  Add
+                </button>
+                <button type="button" onClick={cancel} className="icon-btn h-7 w-7" aria-label="Cancel">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => setIsAdding(true)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed py-2 font-display text-xs font-semibold transition-colors hover:opacity-100 opacity-80"
-            style={{
-              borderColor: theme.border,
-              color: theme.textSecondary,
-            }}
+            onClick={() => setAdding(true)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-line py-2 text-xs font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Quest
+            Add task
           </button>
         )}
       </div>

@@ -1,8 +1,16 @@
 export type ColumnId = 'todo' | 'in-progress' | 'done';
 
-export type Difficulty = 'easy' | 'normal' | 'epic' | 'boss';
+export type Priority = 'low' | 'medium' | 'high' | 'urgent';
 
-export type QuestTag = 'study' | 'coding' | 'life' | 'creative' | 'self-care';
+export type TaskTag = 'study' | 'coding' | 'life' | 'creative' | 'self-care';
+
+export type Repeat = 'none' | 'daily' | 'weekly';
+
+export type ThemeId = 'yoru' | 'matcha' | 'yuuhi' | 'washi';
+
+export type ViewFilter = 'all' | 'today' | 'overdue' | 'week';
+
+export type SortMode = 'manual' | 'priority' | 'due';
 
 export type ArtId =
   | 'steam-station'
@@ -41,40 +49,37 @@ export type ArtId =
   | 'dissolve-ink'
   | 'not-a-robot';
 
-export type ThemeId = 'obsidian' | 'crimson' | 'jade' | 'sumi';
-
-export type BountyId = 'clear-two' | 'focus-one' | 'clear-high';
-
 export interface ChecklistItem {
   id: string;
   text: string;
   done: boolean;
 }
 
-export interface QuestCard {
+export interface Task {
   id: string;
   title: string;
   description: string;
   columnId: ColumnId;
-  difficulty: Difficulty;
-  tag: QuestTag;
+  priority: Priority;
+  tag: TaskTag;
+  /** Local calendar date, YYYY-MM-DD. */
+  dueDate?: string;
+  repeat: Repeat;
   coverArt?: ArtId;
   checklist: ChecklistItem[];
-  rewarded: boolean;
   createdAt: number;
+  /** Set when the task lands in Done; cleared when it is reopened. */
+  completedAt?: number;
 }
 
 export interface ArtItem {
   id: ArtId;
   name: string;
-  subtitle: string;
   src: string;
+  thumb: string;
   focalPoint: string;
   isBanner?: boolean;
   scaleClass?: string;
-  accent: string;
-  greetings: string[];
-  celebrations: string[];
 }
 
 export interface BoardTheme {
@@ -83,52 +88,17 @@ export interface BoardTheme {
   tagline: string;
   isDark: boolean;
   defaultBanner: ArtId;
-  pageBg: string;
-  surface: string;
-  surfaceElevated: string;
-  cardBg: string;
-  border: string;
-  borderHover: string;
-  textPrimary: string;
-  textSecondary: string;
-  textMuted: string;
-  accentSolid: string;
-  accentBar: string;
-  accentSoft: string;
-  accentText: string;
-  swatch: string;
+  /** CSS custom properties applied to :root. */
+  vars: Record<string, string>;
+  swatch: [string, string];
 }
 
-export interface DailyProgress {
-  date: string;
-  clearedToday: number;
-  focusSessions: number;
-  highRankCleared: number;
-  claimed: BountyId[];
-}
-
-export interface PlayerStats {
-  xp: number;
-  stardust: number;
-  completedCount: number;
-  streak: number;
-  lastCompletedDate: string | null;
-  daily: DailyProgress;
-}
-
-export interface PersistedState {
-  cards: QuestCard[];
-  stats: PlayerStats;
+export interface BoardState {
+  tasks: Task[];
+  /** Timestamps of every completion, kept for the weekly stats and pixel town. */
+  completions: number[];
   themeId: ThemeId;
-  companionId: ArtId;
   headerBannerId: ArtId;
   columnBanners: Record<ColumnId, ArtId>;
   soundEnabled: boolean;
-}
-
-export interface FloatingToast {
-  id: string;
-  text: string;
-  subtext?: string;
-  tone: 'xp' | 'level' | 'info' | 'delete';
 }
