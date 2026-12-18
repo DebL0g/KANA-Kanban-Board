@@ -4,7 +4,7 @@ import { Modal } from './Modal';
 import { PixelArt } from './pixel/Sprite';
 import { LANTERN, LANTERN_LIT } from './pixel/sprites';
 
-export const REPO = 'DebL0g/Kanban-Board';
+export const REPO = 'DebL0g/KANA-Kanban-Board';
 const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
 
 type OS = 'windows' | 'linux' | 'mac' | 'mobile';

@@ -20,7 +20,7 @@ interface StudioModalProps {
 
 type Tab = 'header' | ColumnId;
 
-const REPO_CREDITS = 'https://github.com/DebL0g/Kanban-Board#credits--artwork-disclaimer';
+const REPO_CREDITS = 'https://github.com/DebL0g/KANA-Kanban-Board#credits--artwork-disclaimer';
 
 export function StudioModal(props: StudioModalProps) {
   const [tab, setTab] = useState<Tab>('header');
