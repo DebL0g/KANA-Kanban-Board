@@ -7,6 +7,7 @@ A cozy, pixel-art Kanban board with a little Japanese town that comes alive as y
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?style=flat-square&logo=tauri&logoColor=0e0f1c)
+[![Release](https://img.shields.io/github/v/release/DebL0g/Kanban-Board?style=flat-square&color=ff9a4d&label=release)](https://github.com/DebL0g/Kanban-Board/releases/latest)
 ![License](https://img.shields.io/badge/code-MIT-6fd08c?style=flat-square)
 
 **▶ Open the web app:** https://debl0g.github.io/Kanban-Board/  
@@ -63,14 +64,17 @@ A cozy, pixel-art Kanban board with a little Japanese town that comes alive as y
 
 Click **Get the app** in the KANA header (or download directly from [Releases](https://github.com/DebL0g/Kanban-Board/releases/latest)) to get a standalone desktop window with its own taskbar icon, no browser bar, and full offline support.
 
-### Desktop downloads (Tauri)
+### Desktop downloads — [KANA v3.1.0](https://github.com/DebL0g/Kanban-Board/releases/tag/v3.1.0)
 
-| Platform | File | Notes |
-| --- | --- | --- |
-| **Windows 10 / 11** | `KANA_x.y.z_x64-setup.exe` (or `.msi`) | Not code-signed (hobby project). If SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. |
-| **Linux (any distro)** | `.AppImage` | Run `chmod +x KANA_*.AppImage` and launch it. |
-| **Debian / Ubuntu** | `.deb` | Install with `sudo apt install ./KANA_*.deb`. |
-| **Fedora / openSUSE** | `.rpm` | Install with `sudo dnf install ./KANA-*.rpm`. |
+| Platform | Direct download | Size | Notes |
+| --- | --- | --- | --- |
+| **Windows 10 / 11** | [KANA_3.1.0_x64-setup.exe](https://github.com/DebL0g/Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_x64-setup.exe) | 4.2 MB | Recommended Windows installer. Not code-signed (hobby project); if SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. |
+| **Windows (MSI)** | [KANA_3.1.0_x64_en-US.msi](https://github.com/DebL0g/Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_x64_en-US.msi) | 4.6 MB | Standard MSI package for managed PCs. |
+| **Linux (any distro)** | [KANA_3.1.0_amd64.AppImage](https://github.com/DebL0g/Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_amd64.AppImage) | 79.5 MB | Run `chmod +x KANA_3.1.0_amd64.AppImage` and launch it. |
+| **Debian / Ubuntu** | [KANA_3.1.0_amd64.deb](https://github.com/DebL0g/Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_amd64.deb) | 4.6 MB | Install with `sudo apt install ./KANA_3.1.0_amd64.deb`. |
+| **Fedora / openSUSE** | [KANA-3.1.0-1.x86_64.rpm](https://github.com/DebL0g/Kanban-Board/releases/download/v3.1.0/KANA-3.1.0-1.x86_64.rpm) | 4.6 MB | Install with `sudo dnf install ./KANA-3.1.0-1.x86_64.rpm`. |
+
+See all versions and release notes on the [GitHub Releases page](https://github.com/DebL0g/Kanban-Board/releases).
 
 ### Or install from your browser (PWA)
 
