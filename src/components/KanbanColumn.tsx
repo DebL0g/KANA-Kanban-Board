@@ -5,6 +5,7 @@ import { Plus, X } from 'lucide-react';
 import { ART_GALLERY } from '../data/art';
 import { PRIORITY_META, PRIORITY_ORDER, type ColumnConfig } from '../data/board';
 import type { ArtId, ColumnId, Priority, Task } from '../types';
+import { SmartImg } from './motion/SmartImg';
 import { RoofStrip } from './pixel/PixelDecor';
 import { TaskCard } from './TaskCard';
 
@@ -63,12 +64,9 @@ export const KanbanColumn = memo(function KanbanColumn({
       </div>
 
       <div className="relative h-16 shrink-0 overflow-hidden">
-        <img
+        <SmartImg
           src={art.src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className={`h-full w-full object-cover ${art.scaleClass ?? ''}`}
+          className={`relative h-full w-full object-cover ${art.scaleClass ?? ''}`}
           style={{ objectPosition: art.focalPoint }}
         />
         <div className="banner-fade pointer-events-none absolute inset-0" />
@@ -80,7 +78,11 @@ export const KanbanColumn = memo(function KanbanColumn({
               {column.title}
             </h2>
           </div>
-          <span className="rounded border border-line bg-surface-2 px-2 py-0.5 font-pixel text-[10px] text-ink-2">{tasks.length}</span>
+          <span className="rounded border border-line bg-surface-2 px-2 py-0.5 font-pixel text-[10px] text-ink-2">
+            <span key={tasks.length} className="num-bump">
+              {tasks.length}
+            </span>
+          </span>
         </div>
       </div>
 

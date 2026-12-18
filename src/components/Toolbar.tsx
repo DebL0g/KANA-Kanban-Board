@@ -2,6 +2,8 @@ import { memo, useEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowUpDown, PanelRightClose, PanelRightOpen, Search, SlidersHorizontal, X } from 'lucide-react';
 import { PRIORITY_META, PRIORITY_ORDER, TAG_LIST, TAG_META } from '../data/board';
 import type { Priority, SortMode, TaskTag, ViewFilter } from '../types';
+import { usePresence, useSquash } from '../utils/motion';
+import { Segmented } from './motion/Segmented';
 
 interface ToolbarProps {
   searchRef: RefObject<HTMLInputElement | null>;
@@ -34,6 +36,10 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
   const { searchRef, search, view, tag, priority, sort, sidebarOpen } = props;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const popRef = useRef<HTMLDivElement | null>(null);
+  const filterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const menu = usePresence(filtersOpen, 140);
+  const sidebarSquash = useSquash(sidebarOpen);
+  const sortSquash = useSquash(sort);
   const filterCount = (tag !== 'all' ? 1 : 0) + (priority !== 'all' ? 1 : 0);
   const anyFilter = Boolean(search.trim()) || view !== 'all' || filterCount > 0;
 
@@ -66,22 +72,11 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         />
       </div>
 
-      <div className="seg" role="group" aria-label="View">
-        {VIEWS.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            aria-pressed={view === v.id}
-            onClick={() => props.onView(v.id)}
-            className={`seg-btn ${view === v.id ? 'seg-btn-active' : ''}`}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+      <Segmented options={VIEWS} value={view} onChange={props.onView} ariaLabel="View" />
 
       <div className="relative" ref={popRef}>
         <button
+          ref={filterBtnRef}
           type="button"
           onClick={() => setFiltersOpen((o) => !o)}
           aria-expanded={filtersOpen}
@@ -92,8 +87,12 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
           Filters
           {filterCount > 0 && <span className="bg-accent px-1 font-pixel text-[9px] text-accent-ink">{filterCount}</span>}
         </button>
-        {filtersOpen && (
-          <div className="pop-in absolute left-0 top-full z-40 mt-1.5 w-72 rounded-md border border-line bg-surface-2 p-3 shadow-xl">
+        {menu.mounted && (
+          <div
+            className={`${menu.closing ? 'menu-out' : 'menu-in'} absolute left-0 top-full z-40 mt-1.5 w-72 rounded-md border border-line bg-surface-2 p-3 shadow-xl`}
+            // Origin-aware: the menu grows out of the middle of the Filters button.
+            style={{ transformOrigin: `${(filterBtnRef.current?.offsetWidth ?? 80) / 2}px 0` }}
+          >
             <p className="mb-1.5 font-pixel text-[10px] uppercase tracking-wider text-muted">Category</p>
             <div className="mb-3 flex flex-wrap gap-1.5">
               {TAG_LIST.map((t) => {
@@ -143,7 +142,7 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         title="Change sort order"
         style={sort !== 'manual' ? { borderColor: 'var(--border-strong)', color: 'var(--accent)' } : undefined}
       >
-        <ArrowUpDown className="h-3.5 w-3.5" />
+        <ArrowUpDown className={`h-3.5 w-3.5 ${sortSquash}`} />
         Sort: {SORT_LABEL[sort]}
       </button>
 
@@ -161,7 +160,9 @@ export const Toolbar = memo(function Toolbar(props: ToolbarProps) {
         aria-label={sidebarOpen ? 'Hide town panel' : 'Show town panel'}
         title={sidebarOpen ? 'Hide town panel' : 'Show town panel'}
       >
-        {sidebarOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+        <span className={`inline-flex ${sidebarSquash}`}>
+          {sidebarOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+        </span>
       </button>
     </div>
   );

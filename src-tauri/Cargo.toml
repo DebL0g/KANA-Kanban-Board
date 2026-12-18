@@ -1,6 +1,6 @@
 [package]
 name = "kana"
-version = "3.1.0"
+version = "3.2.0"
 description = "KANA: a cozy pixel-art Kanban board"
 authors = ["DebL0g"]
 license = "MIT"

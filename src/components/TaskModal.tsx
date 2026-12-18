@@ -1,11 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, ImageOff, Plus, Trash2, X } from 'lucide-react';
+import { ImageOff, Plus, Trash2, X } from 'lucide-react';
 import { ART_LIST } from '../data/art';
 import { COLUMNS, PRIORITY_META, PRIORITY_ORDER, TAG_LIST, TAG_META } from '../data/board';
 import { newId } from '../store';
-import type { Task } from '../types';
+import type { Repeat, Task } from '../types';
 import { addDays, toDateKey } from '../utils/dates';
 import { Modal } from './Modal';
+import { Segmented } from './motion/Segmented';
+import { SmartImg } from './motion/SmartImg';
+import { SquashCheck } from './motion/SquashCheck';
 
 interface TaskModalProps {
   task: Task;
@@ -14,6 +17,12 @@ interface TaskModalProps {
   onSave: (task: Task) => void;
   onDelete: (id: string) => void;
 }
+
+const REPEAT_OPTIONS: { id: Repeat; label: string }[] = [
+  { id: 'none', label: 'Once' },
+  { id: 'daily', label: 'Daily' },
+  { id: 'weekly', label: 'Weekly' },
+];
 
 function Label({ children }: { children: ReactNode }) {
   return <p className="mb-1.5 font-pixel text-[10px] uppercase tracking-wider text-muted">{children}</p>;
@@ -109,19 +118,14 @@ export function TaskModal({ task, isNew, onClose, onSave, onDelete }: TaskModalP
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label>Column</Label>
-            <div className="seg w-full">
-              {COLUMNS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={draft.columnId === c.id}
-                  onClick={() => set('columnId', c.id)}
-                  className={`seg-btn flex-1 ${draft.columnId === c.id ? 'seg-btn-active' : ''}`}
-                >
-                  {c.title}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              options={COLUMNS.map((c) => ({ id: c.id, label: c.title }))}
+              value={draft.columnId}
+              onChange={(id) => set('columnId', id)}
+              ariaLabel="Column"
+              className="w-full"
+              buttonClassName="flex-1"
+            />
           </div>
           <div>
             <Label>Priority</Label>
@@ -174,19 +178,14 @@ export function TaskModal({ task, isNew, onClose, onSave, onDelete }: TaskModalP
           </div>
           <div>
             <Label>Repeat</Label>
-            <div className="seg w-full">
-              {(['none', 'daily', 'weekly'] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={draft.repeat === r}
-                  onClick={() => set('repeat', r)}
-                  className={`seg-btn flex-1 capitalize ${draft.repeat === r ? 'seg-btn-active' : ''}`}
-                >
-                  {r === 'none' ? 'Once' : r}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              options={REPEAT_OPTIONS}
+              value={draft.repeat}
+              onChange={(r) => set('repeat', r)}
+              ariaLabel="Repeat"
+              className="w-full"
+              buttonClassName="flex-1"
+            />
             <p className="mt-1.5 text-[11px] text-muted">
               {draft.repeat === 'none' ? 'A one-off task.' : `When done, a fresh copy appears in To Do, due ${draft.repeat === 'daily' ? 'the next day' : 'a week later'}.`}
             </p>
@@ -226,9 +225,9 @@ export function TaskModal({ task, isNew, onClose, onSave, onDelete }: TaskModalP
                   aria-pressed={item.done}
                   aria-label={`Toggle ${item.text}`}
                   onClick={() => set('checklist', draft.checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)))}
-                  className={`check ${item.done ? 'check-on' : ''}`}
+                  className="shrink-0"
                 >
-                  {item.done && <Check className="h-2.5 w-2.5" strokeWidth={4} />}
+                  <SquashCheck done={item.done} />
                 </button>
                 <input
                   value={item.text}
@@ -288,11 +287,11 @@ export function TaskModal({ task, isNew, onClose, onSave, onDelete }: TaskModalP
                 onClick={() => set('coverArt', art.id)}
                 aria-pressed={draft.coverArt === art.id}
                 title={art.name}
-                className={`h-11 overflow-hidden rounded border-2 ${
+                className={`relative h-11 overflow-hidden rounded border-2 ${
                   draft.coverArt === art.id ? 'border-accent' : 'border-transparent opacity-75 hover:opacity-100'
                 }`}
               >
-                <img src={art.thumb} alt={art.name} loading="lazy" decoding="async" className="h-full w-full object-cover" style={{ objectPosition: art.focalPoint }} />
+                <SmartImg src={art.thumb} alt={art.name} className="relative h-full w-full object-cover" style={{ objectPosition: art.focalPoint }} />
               </button>
             ))}
           </div>

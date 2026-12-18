@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, Globe, Loader2, ShieldAlert } from 'lucide-react';
+import { Download, ExternalLink, Globe, ShieldAlert } from 'lucide-react';
+import { useMagnetic } from '../utils/motion';
 import { Modal } from './Modal';
 import { PixelArt } from './pixel/Sprite';
 import { LANTERN, LANTERN_LIT } from './pixel/sprites';
@@ -71,6 +72,9 @@ export function GetAppModal({ canInstallWeb, onInstallWeb, onClose }: GetAppModa
   const available = OPTIONS.map((o) => ({ ...o, asset: state.assets.find((a) => o.match(a.name)) })).filter((o) => o.asset);
   const primary = available.find((o) => o.os === os);
   const others = available.filter((o) => o !== primary);
+  const downloadRef = useMagnetic<HTMLAnchorElement>(0.2, 5);
+  // Each row that replaces the skeleton arrives a beat after the one before (handoff stagger).
+  const stagger = (i: number) => ({ animationDelay: `${i * 70}ms` });
 
   return (
     <Modal title="Get KANA" subtitle="Free and open source · your tasks stay on your device" onClose={onClose}>
@@ -86,16 +90,26 @@ export function GetAppModal({ canInstallWeb, onInstallWeb, onClose }: GetAppModa
         </div>
 
         {state.status === 'loading' && (
-          <p className="flex items-center gap-2 text-xs text-muted">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Finding the latest version…
-          </p>
+          // Skeleton shaped like the real download buttons, so the content hands off in place.
+          <div className="space-y-3" aria-busy="true" aria-label="Finding the latest version">
+            <div className="skeleton h-11 rounded-md" />
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              <div className="skeleton h-12 rounded-md" />
+              <div className="skeleton h-12 rounded-md" />
+            </div>
+            <div className="skeleton h-3 w-48 rounded-sm" />
+          </div>
         )}
 
         {state.status === 'ready' && (
           <div className="space-y-3">
             {primary?.asset ? (
-              <a href={primary.asset.browser_download_url} className="btn-accent w-full justify-center py-2.5 text-base">
+              <a
+                ref={downloadRef}
+                href={primary.asset.browser_download_url}
+                className="btn-accent magnetic handoff-in w-full justify-center py-2.5 text-base"
+                style={stagger(0)}
+              >
                 <Download className="h-5 w-5" />
                 Download for {primary.os === 'windows' ? 'Windows' : 'Linux'}
                 <span className="font-pixel text-[10px] opacity-80">{formatSize(primary.asset.size)}</span>
@@ -110,8 +124,13 @@ export function GetAppModal({ canInstallWeb, onInstallWeb, onClose }: GetAppModa
             )}
 
             <div className="grid gap-1.5 sm:grid-cols-2">
-              {others.map((o) => (
-                <a key={o.label} href={o.asset!.browser_download_url} className="flex items-center gap-2.5 rounded-md border border-line bg-surface-2 px-3 py-2 hover:border-line-strong">
+              {others.map((o, i) => (
+                <a
+                  key={o.label}
+                  href={o.asset!.browser_download_url}
+                  className="handoff-in flex items-center gap-2.5 rounded-md border border-line bg-surface-2 px-3 py-2 hover:border-line-strong"
+                  style={stagger(i + 1)}
+                >
                   <Download className="h-4 w-4 shrink-0 text-muted" />
                   <span className="min-w-0">
                     <span className="block text-xs font-semibold">{o.label}</span>
@@ -123,7 +142,7 @@ export function GetAppModal({ canInstallWeb, onInstallWeb, onClose }: GetAppModa
               ))}
             </div>
 
-            <p className="text-[11px] text-muted">
+            <p className="handoff-in text-[11px] text-muted" style={stagger(others.length + 1)}>
               Version {state.version} ·{' '}
               <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
                 all downloads & release notes <ExternalLink className="h-3 w-3" />
@@ -131,7 +150,7 @@ export function GetAppModal({ canInstallWeb, onInstallWeb, onClose }: GetAppModa
             </p>
 
             {(primary?.os === 'windows' || os === 'windows') && (
-              <p className="flex gap-2 rounded-md border border-line bg-surface-2 p-2.5 text-[11px] text-ink-2">
+              <p className="handoff-in flex gap-2 rounded-md border border-line bg-surface-2 p-2.5 text-[11px] text-ink-2" style={stagger(others.length + 2)}>
                 <ShieldAlert className="h-4 w-4 shrink-0 text-accent" />
                 KANA is a free hobby project, so the installer isn't code-signed. If Windows shows "Windows protected your PC", click
                 <b className="font-semibold">More info → Run anyway</b>.
@@ -141,7 +160,7 @@ export function GetAppModal({ canInstallWeb, onInstallWeb, onClose }: GetAppModa
         )}
 
         {state.status === 'none' && (
-          <p className="text-xs text-ink-2">
+          <p className="handoff-in text-xs text-ink-2">
             The desktop builds aren't published yet. Check{' '}
             <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-accent hover:underline">
               the releases page

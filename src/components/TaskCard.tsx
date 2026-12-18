@@ -6,6 +6,9 @@ import { ART_GALLERY } from '../data/art';
 import { PRIORITY_META, TAG_META } from '../data/board';
 import type { ColumnId, Task } from '../types';
 import { dueStatus, formatDue } from '../utils/dates';
+import { useVelocityTilt } from '../utils/motion';
+import { SmartImg } from './motion/SmartImg';
+import { SquashCheck } from './motion/SquashCheck';
 
 interface TaskCardProps {
   task: Task;
@@ -46,9 +49,14 @@ export const TaskCard = memo(function TaskCard(props: Omit<TaskCardProps, 'isOve
   );
 });
 
-/** Static copy that follows the pointer while dragging. */
+/** Copy that follows the pointer while dragging. It swings with the drag speed (velocity tilt). */
 export function TaskCardOverlay({ task }: { task: Task }) {
-  return <TaskCardView task={task} isOverlay />;
+  const tiltRef = useVelocityTilt<HTMLDivElement>();
+  return (
+    <div ref={tiltRef} className="tilt-wrap">
+      <TaskCardView task={task} isOverlay />
+    </div>
+  );
 }
 
 interface DndBindings {
@@ -90,15 +98,7 @@ function TaskCardView({
 
       {cover && (
         <div className="relative h-20 overflow-hidden">
-          <img
-            src={cover.thumb}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="h-full w-full object-cover"
-            style={{ objectPosition: cover.focalPoint }}
-          />
+          <SmartImg src={cover.thumb} className="relative h-full w-full object-cover" style={{ objectPosition: cover.focalPoint }} />
           <div className="card-fade pointer-events-none absolute inset-0" />
         </div>
       )}
@@ -144,7 +144,7 @@ function TaskCardView({
                   className="flex w-full items-center gap-2 text-left text-xs text-ink-2 hover:text-ink"
                   aria-pressed={step.done}
                 >
-                  <span className={`check ${step.done ? 'check-on' : ''}`}>{step.done && <Check className="h-2.5 w-2.5" strokeWidth={4} />}</span>
+                  <SquashCheck done={step.done} />
                   <span className={step.done ? 'text-muted line-through' : ''}>{step.text}</span>
                 </button>
               </li>

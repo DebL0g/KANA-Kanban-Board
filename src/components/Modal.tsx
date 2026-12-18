@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { lastPointer, recentPointer } from '../utils/motion';
 
 interface ModalProps {
   title: string;
@@ -16,6 +17,17 @@ export function Modal({ title, subtitle, onClose, children, footer, wide = false
   const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  // Origin-aware: grow the dialog out of the point that was just clicked (a card, a button).
+  // Opened from the keyboard, it simply grows from its centre.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || !recentPointer()) return;
+    const r = panel.getBoundingClientRect();
+    const x = Math.min(Math.max(lastPointer.x - r.left, 0), r.width);
+    const y = Math.min(Math.max(lastPointer.y - r.top, 0), r.height);
+    panel.style.transformOrigin = `${x}px ${y}px`;
+  }, []);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -54,7 +66,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide = false
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         ref={panelRef}
         role="dialog"

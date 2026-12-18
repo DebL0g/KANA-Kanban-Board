@@ -4,6 +4,8 @@ import { ART_LIST } from '../data/art';
 import { COLUMNS, THEME_LIST } from '../data/board';
 import type { ArtId, ColumnId, ThemeId } from '../types';
 import { Modal } from './Modal';
+import { Segmented } from './motion/Segmented';
+import { SmartImg } from './motion/SmartImg';
 
 interface StudioModalProps {
   themeId: ThemeId;
@@ -62,20 +64,13 @@ export function StudioModal(props: StudioModalProps) {
         <section>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-pixel text-[10px] uppercase tracking-wider text-muted">Banner art</h3>
-            <div className="seg" role="tablist" aria-label="Which banner to change">
-              {(['header', ...COLUMNS.map((c) => c.id)] as Tab[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t}
-                  onClick={() => setTab(t)}
-                  className={`seg-btn ${tab === t ? 'seg-btn-active' : ''}`}
-                >
-                  {t === 'header' ? 'Header' : COLUMNS.find((c) => c.id === t)?.title}
-                </button>
-              ))}
-            </div>
+            <Segmented<Tab>
+              kind="tabs"
+              options={[{ id: 'header', label: 'Header' }, ...COLUMNS.map((c) => ({ id: c.id, label: c.title }))]}
+              value={tab}
+              onChange={setTab}
+              ariaLabel="Which banner to change"
+            />
           </div>
           <div className="grid max-h-[340px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-5">
             {ART_LIST.map((art) => {
@@ -88,7 +83,7 @@ export function StudioModal(props: StudioModalProps) {
                   aria-pressed={active}
                   className={`relative h-24 overflow-hidden rounded border-2 text-left ${active ? 'border-accent' : 'border-transparent hover:border-line-strong'}`}
                 >
-                  <img src={art.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" style={{ objectPosition: art.focalPoint }} />
+                  <SmartImg src={art.thumb} className="relative h-full w-full object-cover" style={{ objectPosition: art.focalPoint }} />
                   <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-2 pb-1.5 pt-4 text-[11px] font-semibold text-white">
                     {art.name}
                   </span>

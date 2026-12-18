@@ -264,7 +264,8 @@ export const PixelTown = memo(function PixelTown({ done }: PixelTownProps) {
         const y = Math.round(stringY(t));
         const on = i < lit;
         return (
-          <g key={i}>
+          // town-ignite is added the moment a lantern turns on, so it flares up as it lights.
+          <g key={i} className={on ? 'town-ignite' : undefined}>
             {on && <rect x={x - 2} y={y - 1} width={7} height={7} fill="#ffb35c" opacity={0.22} className="town-glow" />}
             <Sprite rows={MINI_LANTERN} palette={on ? LANTERN_LIT : LANTERN_UNLIT} x={x} y={y} />
           </g>

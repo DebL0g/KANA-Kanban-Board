@@ -41,7 +41,10 @@ export const TownPanel = memo(function TownPanel({ open, weekCounts, dueToday, o
         <div className="border-t border-line px-3 py-2">
           <div className="flex items-baseline justify-between">
             <p className="font-display text-sm">
-              {lit}/{TOWN_GOAL} lanterns lit
+              <span key={lit} className="num-bump">
+                {lit}
+              </span>
+              /{TOWN_GOAL} lanterns lit
             </p>
             <span className="font-pixel text-[9px] uppercase text-muted">this week</span>
           </div>
@@ -71,17 +74,23 @@ export const TownPanel = memo(function TownPanel({ open, weekCounts, dueToday, o
         <div className="grid grid-cols-3 gap-1.5">
           <button type="button" onClick={() => onShowView('today')} className="stat-chip" title="Show tasks due today">
             <CalendarClock className="h-3.5 w-3.5 text-accent" />
-            <span className="font-display text-base leading-none">{dueToday}</span>
+            <span key={dueToday} className="num-bump font-display text-base leading-none">
+              {dueToday}
+            </span>
             <span className="text-[10px] text-muted">today</span>
           </button>
           <button type="button" onClick={() => onShowView('overdue')} className="stat-chip" title="Show overdue tasks">
             <AlertTriangle className={`h-3.5 w-3.5 ${overdue > 0 ? 'text-[#f0566b]' : 'text-muted'}`} />
-            <span className="font-display text-base leading-none">{overdue}</span>
+            <span key={overdue} className="num-bump font-display text-base leading-none">
+              {overdue}
+            </span>
             <span className="text-[10px] text-muted">overdue</span>
           </button>
           <div className="stat-chip">
             <ListTodo className="h-3.5 w-3.5 text-muted" />
-            <span className="font-display text-base leading-none">{openCount}</span>
+            <span key={openCount} className="num-bump font-display text-base leading-none">
+              {openCount}
+            </span>
             <span className="text-[10px] text-muted">open</span>
           </div>
         </div>

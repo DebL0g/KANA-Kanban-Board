@@ -41,6 +41,7 @@ A cozy, pixel-art Kanban board with a little Japanese town that comes alive as y
 ### Board-first layout & pixel town
 - **Tasks front and centre:** a slim header, a one-line toolbar, and three columns that scroll independently so your tasks are visible immediately with no page scrolling.
 - **Collapsible Japanese pixel town:** sits in a side panel alongside your board — featuring Mt. Fuji, a river and arched bridge, a vermilion pagoda, a sakura tree, and a street stall. Every task you finish this week lights a paper lantern; windows glow, sakura blooms, a cat drops by, and at 7 tasks fireworks launch over the pagoda. It resets quietly every Monday, with no points, levels or streaks to keep up.
+- **Feels alive:** springy micro-interactions throughout: buttons squash when pressed and toggles squash and stretch, the main buttons are gently magnetic, selection pills glide between options, menus and windows grow out of whatever opened them, a dragged card tilts with your speed, and images hand off smoothly from a shimmering skeleton. Everything calms down if your system asks for reduced motion.
 - **Pixel art around the UI:** a sakura branch and swaying lanterns on the header, kawara roof tiles over each column, falling petals, and a rooftop skyline along the bottom edge.
 
 ### Planning
@@ -64,15 +65,15 @@ A cozy, pixel-art Kanban board with a little Japanese town that comes alive as y
 
 Click **Get the app** in the KANA header (or download directly from [Releases](https://github.com/DebL0g/KANA-Kanban-Board/releases/latest)) to get a standalone desktop window with full offline support.
 
-### Desktop downloads — [KANA v3.1.0](https://github.com/DebL0g/KANA-Kanban-Board/releases/tag/v3.1.0)
+### Desktop downloads — [KANA v3.2.0](https://github.com/DebL0g/KANA-Kanban-Board/releases/tag/v3.2.0)
 
 | Platform | Direct download | Size | Notes |
 | --- | --- | --- | --- |
-| **Windows 10 / 11** | [KANA_3.1.0_x64-setup.exe](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_x64-setup.exe) | 4.2 MB | Recommended Windows installer. Not code-signed (hobby project); if SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. |
-| **Windows (MSI)** | [KANA_3.1.0_x64_en-US.msi](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_x64_en-US.msi) | 4.6 MB | Standard MSI package for managed PCs. |
-| **Linux (any distro)** | [KANA_3.1.0_amd64.AppImage](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_amd64.AppImage) | 79.5 MB | Run `chmod +x KANA_3.1.0_amd64.AppImage` and launch it. |
-| **Debian / Ubuntu** | [KANA_3.1.0_amd64.deb](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.1.0/KANA_3.1.0_amd64.deb) | 4.6 MB | Install with `sudo apt install ./KANA_3.1.0_amd64.deb`. |
-| **Fedora / openSUSE** | [KANA-3.1.0-1.x86_64.rpm](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.1.0/KANA-3.1.0-1.x86_64.rpm) | 4.6 MB | Install with `sudo dnf install ./KANA-3.1.0-1.x86_64.rpm`. |
+| **Windows 10 / 11** | [KANA_3.2.0_x64-setup.exe](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.2.0/KANA_3.2.0_x64-setup.exe) | 4.2 MB | Recommended Windows installer. Not code-signed (hobby project); if SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. |
+| **Windows (MSI)** | [KANA_3.2.0_x64_en-US.msi](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.2.0/KANA_3.2.0_x64_en-US.msi) | 4.6 MB | Standard MSI package for managed PCs. |
+| **Linux (any distro)** | [KANA_3.2.0_amd64.AppImage](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.2.0/KANA_3.2.0_amd64.AppImage) | 79.5 MB | Run `chmod +x KANA_3.2.0_amd64.AppImage` and launch it. |
+| **Debian / Ubuntu** | [KANA_3.2.0_amd64.deb](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.2.0/KANA_3.2.0_amd64.deb) | 4.6 MB | Install with `sudo apt install ./KANA_3.2.0_amd64.deb`. |
+| **Fedora / openSUSE** | [KANA-3.2.0-1.x86_64.rpm](https://github.com/DebL0g/KANA-Kanban-Board/releases/download/v3.2.0/KANA-3.2.0-1.x86_64.rpm) | 4.6 MB | Install with `sudo dnf install ./KANA-3.2.0-1.x86_64.rpm`. |
 
 See all versions and release notes on the [GitHub Releases page](https://github.com/DebL0g/KANA-Kanban-Board/releases).
 
