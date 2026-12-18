@@ -106,7 +106,7 @@
   }
 
   .banner-btn {
-    @apply flex h-7 w-7 items-center justify-center transition-colors hover:bg-white/15;
+    @apply flex h-8 w-8 items-center justify-center transition-colors hover:bg-accent-soft hover:text-ink;
   }
 
   .chip {
@@ -191,6 +191,11 @@
   .banner-fade {
     background: linear-gradient(180deg, rgba(var(--fade), 0.05) 0%, rgba(var(--fade), 0.35) 50%, rgba(var(--fade), 0.98) 100%);
   }
+  .header-fade {
+    background:
+      linear-gradient(90deg, rgba(var(--fade), 0.94) 0%, rgba(var(--fade), 0.72) 34%, rgba(var(--fade), 0.15) 62%, rgba(var(--fade), 0.45) 100%),
+      linear-gradient(0deg, rgba(var(--fade), 0.5) 0%, transparent 60%);
+  }
   .card-fade {
     background: linear-gradient(180deg, transparent 40%, var(--card) 100%);
   }
@@ -270,6 +275,64 @@
   animation: pop 2.4s steps(4) infinite;
 }
 
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(6px);
+  }
+}
+
+.cloud-drift {
+  animation: cloud-drift 14s ease-in-out infinite alternate;
+}
+
+@keyframes steam {
+  0% {
+    transform: translateY(2px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+}
+
+.town-steam {
+  animation: steam 3s steps(6) infinite;
+}
+
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+}
+
+.town-shimmer {
+  animation: shimmer 4s steps(4) infinite;
+}
+
+@keyframes pop-in {
+  from {
+    transform: translate3d(0, -4px, 0);
+    opacity: 0;
+  }
+}
+
+.pop-in {
+  animation: pop-in 120ms ease-out;
+}
+
 @keyframes toast-in {
   from {
     transform: translate3d(0, 10px, 0);
@@ -311,6 +374,10 @@
     display: none;
   }
   .lantern-sway,
+  .cloud-drift,
+  .town-steam,
+  .town-shimmer,
+  .pop-in,
   .town-glow,
   .town-firework,
   .toast-in,

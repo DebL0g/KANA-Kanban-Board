@@ -13,6 +13,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { GetAppModal } from './components/GetAppModal';
 import { Header } from './components/Header';
 import { KanbanColumn } from './components/KanbanColumn';
 import { Skyline } from './components/pixel/PixelDecor';
@@ -30,6 +31,18 @@ import type { ArtId, ColumnId, Priority, SortMode, Task, TaskTag, ThemeId, ViewF
 import { daysUntil, startOfWeek, toDateKey } from './utils/dates';
 import { sfx } from './utils/sound';
 import { useInstallPrompt } from './utils/useInstallPrompt';
+
+/** True inside the packaged desktop app (Tauri), where the "Get the app" button makes no sense. */
+const IS_DESKTOP_APP = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+const SIDEBAR_KEY = 'kana_sidebar_open';
+function readSidebarPref(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 function blankTask(): Task {
   return {
@@ -58,6 +71,8 @@ export default function App() {
   const [state, dispatch] = useReducer(boardReducer, undefined, loadState);
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [getAppOpen, setGetAppOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(readSidebarPref);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [view, setView] = useState<ViewFilter>('all');
@@ -236,7 +251,18 @@ export default function App() {
 
   // ---------- Keyboard shortcuts ----------
 
-  const modalOpen = Boolean(editing) || studioOpen;
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((open) => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, String(!open));
+      } catch {
+        // Preference just won't be remembered.
+      }
+      return !open;
+    });
+  }, []);
+
+  const modalOpen = Boolean(editing) || studioOpen || getAppOpen;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (modalOpen || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -334,6 +360,7 @@ export default function App() {
   }, []);
   const toggleSound = useCallback(() => dispatch({ type: 'toggle-sound' }), []);
   const openStudio = useCallback(() => setStudioOpen(true), []);
+  const openGetApp = useCallback(() => setGetAppOpen(true), []);
 
   const exportBackup = useCallback(() => {
     const blob = new Blob([JSON.stringify(stateRef.current, null, 2)], { type: 'application/json' });
@@ -372,26 +399,24 @@ export default function App() {
   }, [pushToast]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-ink">
+    <div className="flex min-h-dvh flex-col bg-bg text-ink lg:h-dvh lg:overflow-hidden">
       <a href="#board" className="skip-link">
         Skip to board
       </a>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pb-6 pt-6 sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 px-3 pt-3 sm:px-5 sm:pt-4 lg:min-h-0">
         <Header
           headerBannerId={state.headerBannerId}
           themeId={state.themeId}
           soundEnabled={state.soundEnabled}
-          canInstall={canInstall}
-          onInstall={install}
+          showGetApp={!IS_DESKTOP_APP}
+          onGetApp={openGetApp}
           onToggleSound={toggleSound}
           onSelectTheme={selectTheme}
           onCycleBanner={cycleBanner}
           onOpenStudio={openStudio}
           onNewTask={openNew}
         />
-
-        <TownPanel weekCounts={stats.weekCounts} dueToday={stats.dueToday} overdue={stats.overdue} open={stats.open} onShowView={showView} />
 
         <Toolbar
           searchRef={searchRef}
@@ -400,53 +425,66 @@ export default function App() {
           tag={tagFilter}
           priority={priorityFilter}
           sort={sort}
+          sidebarOpen={sidebarOpen}
           onSearch={setSearch}
           onView={setView}
           onTag={setTagFilter}
           onPriority={setPriorityFilter}
           onSort={setSort}
           onReset={resetFilters}
+          onToggleSidebar={toggleSidebar}
         />
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCorners}
-          onDragStart={onDragStart}
-          onDragOver={onDragOver}
-          onDragEnd={onDragEnd}
-          onDragCancel={onDragCancel}
-        >
-          <main id="board" className="grid grid-cols-1 gap-x-5 gap-y-6 pt-2 lg:grid-cols-3">
-            {COLUMNS.map((col) => (
-              <KanbanColumn
-                key={col.id}
-                column={col}
-                bannerArtId={state.columnBanners[col.id]}
-                tasks={tasksByColumn[col.id]}
-                sortDisabled={sortDisabled}
-                onQuickAdd={quickAdd}
-                onEdit={openEdit}
-                onMove={moveTask}
-                onToggleStep={toggleStep}
-              />
-            ))}
-          </main>
+        <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCorners}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDragEnd={onDragEnd}
+            onDragCancel={onDragCancel}
+          >
+            <main id="board" className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-6 pt-1.5 lg:min-h-0 lg:grid-cols-3">
+              {COLUMNS.map((col) => (
+                <KanbanColumn
+                  key={col.id}
+                  column={col}
+                  bannerArtId={state.columnBanners[col.id]}
+                  tasks={tasksByColumn[col.id]}
+                  sortDisabled={sortDisabled}
+                  onQuickAdd={quickAdd}
+                  onEdit={openEdit}
+                  onMove={moveTask}
+                  onToggleStep={toggleStep}
+                />
+              ))}
+            </main>
 
-          <TrashDropZone visible={Boolean(activeId)} />
+            <TrashDropZone visible={Boolean(activeId)} />
 
-          <DragOverlay dropAnimation={null}>{activeTask ? <TaskCardOverlay task={activeTask} /> : null}</DragOverlay>
-        </DndContext>
+            <DragOverlay dropAnimation={null}>{activeTask ? <TaskCardOverlay task={activeTask} /> : null}</DragOverlay>
+          </DndContext>
+
+          <TownPanel
+            open={sidebarOpen}
+            weekCounts={stats.weekCounts}
+            dueToday={stats.dueToday}
+            overdue={stats.overdue}
+            openCount={stats.open}
+            onShowView={showView}
+            onExpand={toggleSidebar}
+          />
+        </div>
 
         {sortDisabled && (
-          <p className="text-center text-[11px] text-muted">Reordering inside a column is paused while sorting or filtering. You can still drag between columns.</p>
+          <p className="shrink-0 text-center text-[11px] text-muted">
+            Reordering inside a column is paused while sorting or filtering. You can still drag between columns.
+          </p>
         )}
       </div>
 
-      <footer className="mt-4">
-        <p className="pb-2 text-center font-pixel text-[10px] uppercase tracking-wider text-muted">
-          [N] new task · [/] search · [Esc] close · saved in this browser
-        </p>
-        <Skyline />
+      <footer className="mt-3 shrink-0" title="Shortcuts: N new task · / search · Esc close">
+        <Skyline scale={2} />
       </footer>
 
       {editing && (
@@ -457,6 +495,17 @@ export default function App() {
           onClose={() => setEditing(null)}
           onSave={(task) => saveTask(task, editing.isNew)}
           onDelete={deleteTask}
+        />
+      )}
+
+      {getAppOpen && (
+        <GetAppModal
+          canInstallWeb={canInstall}
+          onInstallWeb={() => {
+            setGetAppOpen(false);
+            void install();
+          }}
+          onClose={() => setGetAppOpen(false)}
         />
       )}
 

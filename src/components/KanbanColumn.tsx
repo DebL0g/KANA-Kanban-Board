@@ -52,17 +52,17 @@ export const KanbanColumn = memo(function KanbanColumn({
     <section
       ref={setNodeRef}
       aria-label={`${column.title} column`}
-      className={`relative flex min-h-[420px] flex-col rounded-b-xl border border-t-0 bg-surface transition-colors ${
+      className={`relative flex min-h-[320px] flex-col rounded-b-xl border border-t-0 bg-surface transition-colors lg:h-full lg:min-h-0 ${
         isOver ? 'border-line-strong' : 'border-line'
       }`}
     >
       {/* Pixel kawara roof over each column */}
-      <div className="-mx-1.5">
+      <div className="-mx-1.5 shrink-0">
         <RoofStrip />
         <div className="h-1 bg-[var(--roof-dark)]" />
       </div>
 
-      <div className="relative h-24 overflow-hidden">
+      <div className="relative h-16 shrink-0 overflow-hidden">
         <img
           src={art.src}
           alt=""
@@ -84,7 +84,7 @@ export const KanbanColumn = memo(function KanbanColumn({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3">
+      <div className="column-scroll flex flex-1 flex-col gap-2.5 p-3 lg:min-h-0 lg:overflow-y-auto">
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-md border border-dashed border-line px-4 py-10 text-center">
@@ -106,7 +106,7 @@ export const KanbanColumn = memo(function KanbanColumn({
         </SortableContext>
       </div>
 
-      <div className="border-t border-line p-3">
+      <div className="shrink-0 border-t border-line p-2.5">
         {adding ? (
           <div className="space-y-2 rounded-md border border-line bg-surface-2 p-2.5">
             <input

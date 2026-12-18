@@ -5,13 +5,16 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // BASE_PATH is set by the GitHub Pages workflow ("/Kanban-Board/"); local builds use "/".
 const base = process.env.BASE_PATH ?? '/';
+// Tauri sets TAURI_ENV_PLATFORM while building the desktop app, which needs no service worker.
+const isDesktopBuild = Boolean(process.env.TAURI_ENV_PLATFORM);
 
 export default defineConfig({
   base,
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({
+    !isDesktopBuild &&
+      VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

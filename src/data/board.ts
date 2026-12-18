@@ -37,6 +37,10 @@ export const BOARD_THEMES: Record<ThemeId, BoardTheme> = {
       '--torii': '#d9453a',
       '--moon': '#fff1c9',
       '--star': '#c9ccf2',
+      '--water': '#1b2452',
+      '--fuji': '#3a3f74',
+      '--snow': '#dfe2f7',
+      '--cloud': 'rgba(200, 205, 255, 0.10)',
     },
   },
   matcha: {
@@ -74,6 +78,10 @@ export const BOARD_THEMES: Record<ThemeId, BoardTheme> = {
       '--torii': '#d2553d',
       '--moon': '#f4f0d0',
       '--star': '#cfe6d2',
+      '--water': '#163a3b',
+      '--fuji': '#2c4c47',
+      '--snow': '#e9f1e2',
+      '--cloud': 'rgba(220, 245, 225, 0.10)',
     },
   },
   yuuhi: {
@@ -111,6 +119,10 @@ export const BOARD_THEMES: Record<ThemeId, BoardTheme> = {
       '--torii': '#e8483a',
       '--moon': '#ffe6b8',
       '--star': '#f5cfc9',
+      '--water': '#4a2848',
+      '--fuji': '#6f3a5c',
+      '--snow': '#ffdcc8',
+      '--cloud': 'rgba(255, 220, 200, 0.14)',
     },
   },
   washi: {
@@ -148,6 +160,10 @@ export const BOARD_THEMES: Record<ThemeId, BoardTheme> = {
       '--torii': '#d0453a',
       '--moon': '#ffffff',
       '--star': '#ffffff',
+      '--water': '#8db4c8',
+      '--fuji': '#8299b2',
+      '--snow': '#ffffff',
+      '--cloud': 'rgba(255, 255, 255, 0.55)',
     },
   },
 };
