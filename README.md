@@ -62,7 +62,7 @@ A cozy, pixel-art Kanban board with a little Japanese town that comes alive as y
 
 ## Get the app
 
-Click **Get the app** in the KANA header (or download directly from [Releases](https://github.com/DebL0g/Kanban-Board/releases/latest)) to get a standalone desktop window with its own taskbar icon, no browser bar, and full offline support.
+Click **Get the app** in the KANA header (or download directly from [Releases](https://github.com/DebL0g/Kanban-Board/releases/latest)) to get a standalone desktop window with full offline support.
 
 ### Desktop downloads — [KANA v3.1.0](https://github.com/DebL0g/Kanban-Board/releases/tag/v3.1.0)
 
